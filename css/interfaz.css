@@ -1,0 +1,262 @@
+/* =====================================================================
+ * interfaz.css — Título, introducción, barra de accesos del HUD,
+ * minimapa y mapa grande, avisos, pistas del tutorial y ayuda.
+ * Usa las variables y las clases base de style.css.
+ * ===================================================================== */
+
+/* ---------- Título ---------- */
+.portada {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  max-height: 100%;
+  overflow: auto;
+  padding: 8px;
+  text-align: center;
+}
+.portada .titulo { font-size: clamp(52px, 11vw, 120px); }
+.portada .subtitulo { font-size: clamp(12px, 1.8vw, 18px); color: var(--texto); text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6); }
+.portada-botones { display: flex; flex-direction: column; gap: 12px; width: min(280px, 80vw); }
+.portada-botones .boton { font-size: 18px; padding: 13px 22px; }
+.boton-volver-titulo { margin-right: auto; }
+
+/* ---------- Introducción ---------- */
+.intro-caja { width: min(680px, 100%); align-self: flex-end; margin-bottom: 4vh; }
+.intro-texto {
+  min-height: 6.4em;
+  margin: 0;
+  font-size: clamp(16px, 2.4vw, 21px);
+  line-height: 1.6;
+  cursor: pointer;
+}
+.intro-caja .acciones { align-items: center; }
+.intro-pagina { margin-right: auto; font-size: 12px; letter-spacing: 0.2em; color: var(--texto-suave); }
+
+/* ---------- HUD: barra de accesos y minimapa ---------- */
+.hud-derecha { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.hud-accesos { display: flex; gap: 6px; pointer-events: auto; }
+
+.acceso {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: linear-gradient(180deg, rgba(47, 74, 64, 0.95), rgba(20, 32, 34, 0.95));
+  border: 2px solid var(--borde);
+  box-shadow: inset 0 0 0 1px var(--borde-luz);
+  cursor: pointer;
+}
+.acceso:hover { filter: brightness(1.25); }
+.acceso:focus-visible { outline: 2px solid var(--acento); }
+.acceso[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--acento); }
+.acceso canvas { width: 26px; height: 26px; pointer-events: none; }
+
+/* Texto al pasar el ratón */
+.acceso::after {
+  content: attr(data-texto);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 3;
+  padding: 4px 8px;
+  font: 700 12px var(--fuente);
+  white-space: nowrap;
+  color: var(--texto);
+  background: rgba(15, 23, 26, 0.96);
+  border: 2px solid var(--borde-luz);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.acceso:hover::after,
+.acceso:focus-visible::after { opacity: 1; }
+
+.acceso-marca {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  padding: 0 4px;
+  font: 700 11px/16px var(--fuente);
+  color: #2b1a07;
+  background: var(--acento);
+  border: 1px solid var(--borde);
+}
+
+/* La ayuda sigue accesible aunque haya una ventana de evento abierta */
+#btn-ayuda { z-index: 9; }
+
+.hud-dia, .hud-jugador { pointer-events: auto; }
+
+#minimapa {
+  width: 192px;
+  height: auto;
+  pointer-events: auto;
+  cursor: pointer;
+  background: var(--borde);
+  border: 3px solid var(--borde);
+  box-shadow: 0 0 0 2px var(--borde-luz);
+  margin-right: 2px;
+}
+
+/* ---------- Mapa grande ---------- */
+.mapa-caja {
+  width: auto;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 22px;
+}
+.mapa-caja .seccion-titulo { align-self: stretch; }
+.mapa-marco {
+  --proporcion: 1.333;
+  position: relative;
+  /* El mayor tamaño que cabe sin deformarse (por ancho o por alto) */
+  width: min(880px, calc(100vw - 100px), calc((100vh - 240px) * var(--proporcion)));
+  min-width: 240px;
+}
+#mapa-lienzo { display: block; width: 100%; height: auto; cursor: crosshair; border: 3px solid var(--borde); }
+.mapa-nombres { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mapa-nombres span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: clamp(9px, 1.3vw, 13px);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--texto);
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+}
+.mapa-nombres span.al-borde-derecho { transform: translate(-85%, -50%); }
+.mapa-nombres span.al-borde-izquierdo { transform: translate(-15%, -50%); }
+.mapa-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+.mapa-leyenda i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border: 1px solid #000;
+}
+.mapa-leyenda .rombo { transform: rotate(45deg) scale(0.85); }
+.mapa-pie { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+#mapa-aviso { margin: 0; font-size: 13px; color: var(--texto); }
+
+/* ---------- Avisos importantes ---------- */
+.avisos-hud {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(420px, calc(100vw - 24px));
+  pointer-events: none;
+}
+.aviso-hud {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  background: rgba(15, 23, 26, 0.94);
+  border: 2px solid var(--borde-luz);
+  animation: aparecer 0.3s ease-out;
+  transition: opacity 0.4s;
+}
+.aviso-hud.saliendo { opacity: 0; }
+.aviso-icono { color: var(--acento); font-size: 16px; }
+.aviso-noche { border-color: #7d78c9; }
+.aviso-noche .aviso-icono { color: #b9b4ff; }
+.aviso-muerte { border-color: var(--peligro); }
+.aviso-muerte .aviso-icono { color: #f0866e; }
+
+/* ---------- Pista del tutorial ---------- */
+.pista {
+  position: fixed;
+  z-index: 7;
+  width: min(280px, calc(100vw - 16px));
+  padding: 10px 14px;
+  background: rgba(22, 34, 34, 0.97);
+  border: 2px solid var(--acento);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.pista p { margin: 0; font-size: 14px; line-height: 1.45; }
+.pista .pista-pie { margin-top: 6px; display: flex; justify-content: space-between; font-size: 11px; color: var(--texto-suave); }
+.pista-flecha {
+  position: absolute;
+  top: 100%;
+  width: 0;
+  height: 0;
+  margin-left: -8px;
+  border: 8px solid transparent;
+  border-top-color: var(--acento);
+  animation: rebote 0.6s ease-in-out infinite alternate;
+}
+.pista-flecha.arriba { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--acento); }
+@keyframes rebote { from { translate: 0 0; } to { translate: 0 3px; } }
+
+/* ---------- Ayuda y créditos (por encima de cualquier otra ventana) ---------- */
+#panel-ayuda, #panel-creditos { z-index: 12; }
+.ayuda-caja { width: min(640px, 100%); display: flex; flex-direction: column; }
+.ayuda-contenido { scrollbar-color: var(--borde-luz) transparent; max-height: 62vh; overflow-y: auto; padding-right: 8px; }
+.ayuda-titulo {
+  margin: 16px 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--acento);
+}
+.ayuda-titulo:first-child { margin-top: 0; }
+.ayuda-parrafo { margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
+.ayuda-lista { display: grid; grid-template-columns: minmax(110px, 34%) 1fr; gap: 5px 14px; margin: 0; font-size: 13px; }
+.ayuda-lista dt { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.ayuda-lista dd { margin: 0; color: var(--texto-suave); line-height: 1.4; }
+.ayuda-icono { flex: none; width: 22px; height: 22px; }
+.creditos-texto { margin: 0 0 10px; font-size: 15px; line-height: 1.6; text-align: center; }
+
+/* ---------- Ventanas pequeñas ---------- */
+@media (max-width: 760px), (max-height: 520px) {
+  .hud { padding: 8px; }
+  .acceso { width: 34px; height: 34px; }
+  .acceso canvas { width: 22px; height: 22px; }
+  #minimapa { width: 128px; }
+  .hud-especie { display: none; }
+  .panel-stats { width: 200px; }
+  .portada { gap: 16px; }
+  .avisos-hud { top: 112px; }
+}
+@media (max-width: 760px) {
+  /* El día pasa a una segunda línea para que quepan los accesos */
+  .hud { grid-template-columns: 1fr auto; }
+  .hud-columna { grid-column: 1; grid-row: 1; }
+  .hud-derecha { grid-column: 2; grid-row: 1 / span 2; }
+  .hud-dia { grid-column: 1; grid-row: 2; justify-self: start; margin-top: 6px; }
+  .hud-momento { display: none; }
+  .ayuda-lista { grid-template-columns: 1fr; gap: 2px; }
+  .ayuda-lista dd { margin-bottom: 6px; }
+}
+@media (max-width: 460px) {
+  .hud-textos { display: none; }
+  .acceso { width: 30px; height: 30px; }
+  .hud-accesos { gap: 3px; }
+  #minimapa { width: 96px; }
+}

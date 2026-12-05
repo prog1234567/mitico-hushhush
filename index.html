@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mítico — Crónicas del Bosque Callado</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/interfaz.css">
+</head>
+<body>
+  <!-- Fondo animado de los menús (pixel art: cielo, colinas y luciérnagas) -->
+  <canvas id="fondo" aria-hidden="true"></canvas>
+
+  <!-- =========================================================
+       PANTALLA DE TÍTULO
+       ========================================================= -->
+  <section id="pantalla-titulo" class="pantalla oculta" aria-label="Título">
+    <div class="portada">
+      <header class="cabecera">
+        <h1 class="titulo">Mítico</h1>
+        <p class="subtitulo">Crónicas del Bosque Callado</p>
+      </header>
+      <div class="portada-botones">
+        <button id="btn-jugar" class="boton boton-principal" type="button">Jugar</button>
+        <button id="btn-como" class="boton" type="button">Cómo se juega</button>
+        <button id="btn-creditos" class="boton" type="button">Créditos</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Introducción narrada (solo con un perfil nuevo) -->
+  <section id="pantalla-intro" class="pantalla oculta" aria-label="Introducción">
+    <div class="marco intro-caja">
+      <p id="intro-texto" class="intro-texto" aria-live="polite"></p>
+      <div class="acciones">
+        <span id="intro-pagina" class="intro-pagina"></span>
+        <button id="btn-intro-saltar" class="boton" type="button">Saltar (Esc)</button>
+        <button id="btn-intro-seguir" class="boton boton-principal" type="button">Seguir ▸</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       PANTALLA 1: PERFILES
+       ========================================================= -->
+  <section id="pantalla-perfiles" class="pantalla oculta" aria-label="Perfiles">
+    <div class="marco marco-perfiles">
+      <header class="cabecera">
+        <h1 class="titulo">Mítico</h1>
+        <p class="subtitulo">Crónicas del Bosque Callado</p>
+      </header>
+
+      <h2 class="seccion-titulo">Elige tu historia</h2>
+      <div id="lista-perfiles" class="lista-perfiles"></div>
+
+      <p id="aviso-almacen" class="aviso-almacen oculta">
+        Tu navegador no permite guardar datos: las partidas se perderán al cerrar la pestaña.
+      </p>
+
+      <div class="acciones">
+        <button id="btn-titulo" class="boton boton-volver-titulo" type="button">◂ Título</button>
+        <button id="btn-nuevo-perfil" class="boton boton-principal" type="button">+ Nuevo perfil</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       PANTALLA 2: CREAR PERSONAJE
+       ========================================================= -->
+  <section id="pantalla-crear" class="pantalla oculta" aria-label="Crear personaje">
+    <div class="marco marco-crear">
+      <h2 class="seccion-titulo">Crear personaje</h2>
+
+      <div class="crear-rejilla">
+        <div class="crear-opciones">
+          <label class="etiqueta" for="campo-nombre">Nombre</label>
+          <input id="campo-nombre" class="campo" type="text" maxlength="16"
+                 autocomplete="off" spellcheck="false" placeholder="¿Cómo te llamas?">
+
+          <p class="etiqueta">Especie</p>
+          <div id="lista-especies" class="lista-especies" role="radiogroup" aria-label="Especie"></div>
+
+          <p class="etiqueta">Color principal</p>
+          <div id="paleta-colores" class="paleta" role="radiogroup" aria-label="Color"></div>
+        </div>
+
+        <div class="crear-vista">
+          <canvas id="vista-personaje" width="56" height="48" title="Haz clic para girar"></canvas>
+          <p id="vista-nombre" class="vista-nombre">Sin nombre</p>
+          <p id="vista-especie" class="vista-especie"></p>
+          <p id="vista-descripcion" class="vista-descripcion"></p>
+        </div>
+      </div>
+
+      <p id="crear-error" class="error" role="alert"></p>
+
+      <div class="acciones">
+        <button id="btn-volver" class="boton" type="button">Volver</button>
+        <button id="btn-crear" class="boton boton-principal" type="button">Comenzar viaje</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       PANTALLA 3: JUEGO
+       ========================================================= -->
+  <section id="pantalla-juego" class="pantalla pantalla-juego oculta" aria-label="Juego">
+    <canvas id="lienzo-juego"></canvas>
+
+    <!-- HUD -->
+    <div class="hud">
+      <div class="hud-columna">
+        <div class="hud-panel hud-jugador">
+          <canvas id="hud-retrato" width="18" height="16"></canvas>
+          <div class="hud-textos">
+            <span id="hud-nombre" class="hud-nombre"></span>
+            <span id="hud-especie" class="hud-especie"></span>
+          </div>
+        </div>
+        <!-- Panel de estado desplegable (se abre con el acceso "Estado") -->
+        <div id="panel-stats" class="hud-panel panel-stats oculta">
+          <div id="stats-lista" class="stats-lista"></div>
+          <p id="stats-contadores" class="stats-linea"></p>
+          <p id="stats-origen" class="stats-linea stats-origen"></p>
+          <p id="stats-ventaja" class="stats-linea stats-ventaja"></p>
+        </div>
+      </div>
+      <div id="hud-dia" class="hud-panel hud-dia">
+        <canvas id="hud-momento-icono" width="11" height="11" aria-hidden="true"></canvas>
+        <span id="hud-dia-texto">Día 1 / 30</span>
+        <span id="hud-momento" class="hud-momento">Mañana</span>
+      </div>
+      <div class="hud-derecha">
+        <nav id="hud-accesos" class="hud-accesos" aria-label="Accesos">
+          <button id="btn-diario-hud" class="acceso" type="button" data-texto="Diario (J)" aria-label="Diario">
+            <canvas width="13" height="13" data-icono="diario"></canvas>
+            <span id="diario-marca" class="acceso-marca oculta"></span>
+          </button>
+          <button id="btn-stats" class="acceso" type="button" data-texto="Estado: tus valores" aria-label="Estado"
+                  aria-expanded="false" aria-controls="panel-stats">
+            <canvas width="13" height="13" data-icono="estado"></canvas>
+          </button>
+          <button id="btn-mapa" class="acceso" type="button" data-texto="Mapa (M)" aria-label="Mapa">
+            <canvas width="13" height="13" data-icono="mapa"></canvas>
+          </button>
+          <button id="btn-ayuda" class="acceso" type="button" data-texto="Ayuda (H)" aria-label="Ayuda">
+            <canvas width="13" height="13" data-icono="ayuda"></canvas>
+          </button>
+          <button id="btn-menu" class="acceso" type="button" data-texto="Menú (Esc)" aria-label="Menú">
+            <canvas width="13" height="13" data-icono="menu"></canvas>
+          </button>
+        </nav>
+        <canvas id="minimapa" width="64" height="48" title="Minimapa: clic o M para ampliar"></canvas>
+      </div>
+    </div>
+
+    <!-- Avisos importantes y pista del tutorial -->
+    <div id="avisos-hud" class="avisos-hud" aria-live="polite"></div>
+    <div id="pista" class="pista oculta" role="status">
+      <p id="pista-texto"></p>
+      <p class="pista-pie"><span id="pista-numero"></span><span>Clic o tecla para cerrar</span></p>
+      <span id="pista-flecha" class="pista-flecha"></span>
+    </div>
+
+    <!-- Mapa grande (tecla M) -->
+    <div id="mapa-grande" class="modal oculta">
+      <div class="marco modal-caja mapa-caja">
+        <h2 class="seccion-titulo">Mapa</h2>
+        <div id="mapa-marco" class="mapa-marco">
+          <canvas id="mapa-lienzo" width="288" height="216"></canvas>
+          <div id="mapa-nombres" class="mapa-nombres"></div>
+        </div>
+        <ul class="mapa-leyenda">
+          <li><i style="background:#fff"></i>Tú</li>
+          <li><i class="rombo" style="background:#ffd27a"></i>Punto de interés</li>
+          <li><i style="background:#f4a3c0"></i>Vecino</li>
+          <li><i style="background:#367d9c"></i>Agua</li>
+          <li><i style="background:#26502e"></i>Bosque</li>
+          <li><i style="background:#b09062"></i>Camino</li>
+          <li><i style="background:#8e5a32"></i>Puente</li>
+          <li><i style="background:#141d24"></i>Sin explorar</li>
+        </ul>
+        <div class="mapa-pie">
+          <p id="mapa-aviso"></p>
+          <button id="btn-cerrar-mapa" class="boton" type="button">Cerrar (M)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nombre del punto de interés bajo el ratón -->
+    <div id="etiqueta-punto" class="etiqueta-punto oculta"></div>
+
+    <!-- Ventana de eventos y decisiones -->
+    <div id="dialogo" class="dialogo oculta" role="dialog" aria-modal="true" aria-labelledby="dialogo-titulo">
+      <div class="marco dialogo-caja">
+        <div class="dialogo-cabecera">
+          <span id="dialogo-tipo" class="dialogo-tipo"></span>
+          <h2 id="dialogo-titulo" class="dialogo-titulo"></h2>
+          <span id="dialogo-cuando" class="dialogo-cuando"></span>
+        </div>
+        <p id="dialogo-texto" class="dialogo-texto"></p>
+        <p id="dialogo-tirada" class="dialogo-tirada oculta"></p>
+        <ul id="dialogo-cambios" class="dialogo-cambios"></ul>
+        <div id="dialogo-opciones" class="dialogo-opciones"></div>
+        <p id="dialogo-pista" class="dialogo-pista"></p>
+      </div>
+    </div>
+
+    <!-- Transición al empezar un día -->
+    <div id="transicion" class="transicion oculta" aria-live="polite">
+      <p id="transicion-titulo" class="transicion-titulo"></p>
+      <p id="transicion-sub" class="transicion-sub"></p>
+    </div>
+
+    <!-- Diario (tecla J) -->
+    <div id="panel-diario" class="modal oculta">
+      <div class="marco modal-caja diario-caja">
+        <h2 class="seccion-titulo">Diario</h2>
+        <div class="diario-pestanas" role="tablist">
+          <button id="pestana-diario" class="diario-pestana activa" type="button" role="tab">Diario</button>
+          <button id="pestana-noticias" class="diario-pestana" type="button" role="tab">Noticias del día</button>
+        </div>
+        <div id="diario-lista" class="diario-lista"></div>
+        <div id="noticias-lista" class="diario-lista oculta"></div>
+        <div class="acciones">
+          <button id="btn-cerrar-diario" class="boton" type="button">Cerrar (J)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Final provisional -->
+    <div id="pantalla-final" class="modal oculta">
+      <div class="marco modal-caja final-caja">
+        <h2 class="seccion-titulo">Fin del viaje</h2>
+        <p class="final-aviso">Final provisional: los finales reales llegarán en otra fase.</p>
+        <div id="final-contenido" class="final-contenido"></div>
+        <div class="acciones">
+          <button id="btn-final-salir" class="boton boton-principal" type="button">Volver a perfiles</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menú de pausa -->
+    <div id="menu-pausa" class="modal oculta">
+      <div class="marco modal-caja">
+        <h2 class="seccion-titulo">Menú</h2>
+        <div class="menu-botones">
+          <button id="btn-continuar" class="boton boton-principal" type="button">Continuar</button>
+          <button id="btn-abrir-diario" class="boton" type="button">Diario (J)</button>
+          <button id="btn-descansar" class="boton" type="button">Descansar (pasar el tiempo)</button>
+          <button id="btn-menu-ayuda" class="boton" type="button">Cómo se juega (H)</button>
+          <button id="btn-pistas" class="boton" type="button">Pistas: desactivadas</button>
+          <button id="btn-guardar" class="boton" type="button">Guardar partida</button>
+          <button id="btn-salir" class="boton" type="button">Guardar y volver a perfiles</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ayuda (H o ?) -->
+  <div id="panel-ayuda" class="modal oculta" role="dialog" aria-modal="true" aria-label="Cómo se juega">
+    <div class="marco modal-caja ayuda-caja">
+      <h2 class="seccion-titulo">Cómo se juega</h2>
+      <div id="ayuda-contenido" class="ayuda-contenido"></div>
+      <div class="acciones">
+        <button id="btn-cerrar-ayuda" class="boton" type="button">Cerrar (H)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Créditos -->
+  <div id="panel-creditos" class="modal oculta" role="dialog" aria-modal="true" aria-label="Créditos">
+    <div class="marco modal-caja">
+      <h2 class="seccion-titulo">Créditos</h2>
+      <p class="creditos-texto"><strong>Mítico — Crónicas del Bosque Callado</strong></p>
+      <p class="creditos-texto">Hecho en HTML, CSS y JavaScript, sin dependencias.</p>
+      <p class="creditos-texto">El pixel art del bosque y sus habitantes se dibuja desde código.</p>
+      <div class="acciones">
+        <button id="btn-cerrar-creditos" class="boton" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ventana de confirmación genérica -->
+  <div id="modal-confirmar" class="modal oculta">
+    <div class="marco modal-caja">
+      <p id="confirmar-texto" class="confirmar-texto"></p>
+      <div class="acciones">
+        <button id="confirmar-no" class="boton" type="button">Cancelar</button>
+        <button id="confirmar-si" class="boton boton-peligro" type="button">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pantalla de carga -->
+  <div id="pantalla-carga" class="carga oculta">
+    <p id="carga-texto">Cargando…</p>
+  </div>
+
+  <!-- Aviso flotante de guardado -->
+  <div id="aviso" class="aviso"></div>
+
+  <!-- Scripts (el orden importa: cada módulo usa los anteriores) -->
+  <script src="js/profiles.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/personajes.js"></script>
+  <script src="js/config-mundo.js"></script>
+  <script src="js/datos-vida.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/mente.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/poi.js"></script>
+  <script src="js/agendas.js"></script>
+  <script src="js/director.js"></script>
+  <script src="js/encuentros.js"></script>
+  <script src="js/vida.js"></script>
+  <script src="js/habitantes.js"></script>
+  <script src="js/conversacion.js"></script>
+  <script src="js/exploracion.js"></script>
+  <script src="js/avisos.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/dialog.js"></script>
+  <script src="js/minimapa.js"></script>
+  <script src="js/ayuda.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/inicio.js"></script>
+  <script src="js/flow.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,276 @@
+'use strict';
+/* =====================================================================
+ * main.js — Arranque y bucle principal del juego.
+ *
+ * Une los módulos: Perfiles (datos), Mundo (mapa y dibujo),
+ * Jugador (personaje), Estado (gameState), PuntosInteres (marcadores),
+ * Mente y Habitantes (personajes), Vida (su vida autónoma), Flujo (días, eventos y charlas),
+ * Dialogo y UI (pantallas). Gestiona la entrada del ratón, el guardado
+ * automático y el paso entre pantallas.
+ * ===================================================================== */
+
+const Juego = (() => {
+  const AUTOGUARDADO_SEG = 4;      // cada cuánto se comprueba si hay que guardar
+  const INTERVALO_ARRASTRE = 160;  // ms entre nuevos destinos al mantener pulsado
+
+  let lienzo = null;
+  let perfil = null;
+  let partida = null;
+  let enPartida = false;
+  let ultimoTiempo = performance.now();
+  let relojGuardado = 0;
+  let ultimaPosGuardada = { x: NaN, y: NaN };
+  let punteroPulsado = false;
+  let ultimoDestino = 0;
+  let objetivoPunto = null;        // punto de interés hacia el que se camina
+  let objetivoPersonaje = null;    // { id, tipo: 'personaje'|'restos' } hacia el que se camina
+
+  function iniciar() {
+    lienzo = document.getElementById('lienzo-juego');
+    Mundo.configurarLienzo(lienzo);
+    // La mente de los personajes necesita saber dónde estás (para oír charlas)
+    // y cómo llevar una posición a suelo transitable
+    Mente.configurar({
+      posicionJugador: () => Jugador.posicion(),
+      ajustarPosicion: (x, y) => Mundo.sueloCercano(x, y),
+    });
+    // La vida autónoma (fase 3B) también: para saber qué ves y dónde puedes intervenir
+    Vida.configurar({ posicionJugador: () => Jugador.posicion() });
+
+    UI.iniciar({
+      alElegirPerfil: iniciarPartida,
+      alCrearPerfil: crearPerfil,
+      alGuardar: () => { guardar(); UI.mostrarAviso('Partida guardada'); },
+      alGuardarYSalir: guardarYSalir,
+      alPulsarDiario: abrirDiario,
+      alDescansar: () => { if (!entradaBloqueada()) Flujo.descansar(); },
+    });
+    Dialogo.iniciar();
+    Ayuda.iniciar();
+    Inicio.iniciar();
+    Minimapa.iniciar({ alViajar: viajarA, puedeAbrir: () => !entradaBloqueada() });
+    Tutorial.iniciar({ guardar, bloqueado: () => entradaBloqueada() });
+    Flujo.configurar({
+      guardar,
+      alTerminarPartida: guardarYSalir,
+    });
+
+    enlazarEntrada();
+    window.addEventListener('resize', () => Mundo.redimensionar());
+    // Guardar también si se cierra o se oculta la pestaña
+    window.addEventListener('beforeunload', guardar);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) guardar(); });
+
+    UI.mostrarPantalla('titulo');
+    requestAnimationFrame(bucle);
+  }
+
+  /* ---------- Perfiles y partidas ---------- */
+
+  /** Lo llama la UI al pulsar "Comenzar viaje". Puede lanzar errores de validación. */
+  function crearPerfil(datos) {
+    const nuevo = Perfiles.crear(datos);
+    // Perfil nuevo: primero la introducción; solo entonces hay tutorial
+    Inicio.narrar(() => iniciarPartida(nuevo.id, true));
+  }
+
+  function iniciarPartida(id, esNueva = false) {
+    const p = Perfiles.obtener(id);
+    if (!p) { UI.mostrarPantalla('perfiles'); return; }
+
+    UI.mostrarCarga(true, 'Despertando el bosque…');
+    // Pequeña espera para que se pinte el mensaje antes de generar el mundo
+    setTimeout(() => {
+      Mundo.preparar();
+      PuntosInteres.preparar();
+      perfil = p;
+      // Completa los campos que falten (guardados antiguos) y sortea el rol oculto
+      partida = Estado.activar(Perfiles.cargarPartida(id), perfil);
+      Habitantes.preparar();   // tras activar: necesita el estado de los personajes
+      // Datos de interfaz. Al continuar un perfil no hay tutorial (se puede
+      // volver a activar en el menú)
+      Exploracion.normalizar(partida).tutorial.activo = esNueva;
+      Jugador.crear(perfil, partida.jugador);
+      objetivoPunto = null;
+      objetivoPersonaje = null;
+
+      UI.prepararHUD(perfil, partida);
+      UI.mostrarPantalla('juego');
+      Mundo.redimensionar();
+      Mundo.centrarCamara(Jugador.x, Jugador.y);
+      Minimapa.preparar();
+      Avisos.preparar();
+      Tutorial.preparar();
+      UI.marcarDiario(Vida.noticiasNuevas());
+
+      ultimaPosGuardada = Jugador.posicion();
+      relojGuardado = 0;
+      enPartida = true;
+      UI.mostrarCarga(false);
+      guardar(); // guarda ya los campos nuevos (semilla, rol…)
+      Flujo.entrar();
+    }, 40);
+  }
+
+  /** Guarda la posición del personaje y todo el gameState en la partida del perfil activo. */
+  function guardar() {
+    if (!enPartida || !perfil) return;
+    partida.jugador = { x: Math.round(Jugador.x), y: Math.round(Jugador.y), dir: Jugador.dir };
+    Perfiles.guardarPartida(perfil.id, partida);
+    ultimaPosGuardada = Jugador.posicion();
+  }
+
+  function guardarYSalir() {
+    guardar();
+    Flujo.cancelar();
+    enPartida = false;
+    perfil = null;
+    partida = null;
+    punteroPulsado = false;
+    objetivoPunto = null;
+    objetivoPersonaje = null;
+    Estado.activar(null);
+    UI.mostrarPantalla('perfiles');
+    UI.mostrarAviso('Partida guardada');
+  }
+
+  /** Mientras hay un evento, una transición o un menú, el mapa no responde. */
+  function entradaBloqueada() {
+    return !enPartida || Flujo.ocupado || Dialogo.abierto || UI.menuAbierto() || UI.diarioAbierto() ||
+      UI.panelAbierto();
+  }
+
+  function abrirDiario() {
+    if (!enPartida || Dialogo.abierto || UI.menuAbierto()) return;
+    UI.alternarDiario(Estado.partida.historial, Vida.vistaNoticias());
+    Vida.marcarNoticiasLeidas();
+    UI.marcarDiario(0);
+  }
+
+  /* ---------- Entrada: click (o mantener pulsado) para caminar ---------- */
+  function enlazarEntrada() {
+    lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    lienzo.addEventListener('pointerdown', (e) => {
+      if (entradaBloqueada() || e.button !== 0) return;
+      punteroPulsado = true;
+      try { lienzo.setPointerCapture(e.pointerId); } catch (err) { /* sin acción */ }
+      ordenarMovimiento(e.clientX, e.clientY, true);
+    });
+
+    lienzo.addEventListener('pointermove', (e) => {
+      if (!enPartida) return;
+      if (!punteroPulsado) { actualizarHover(e.clientX, e.clientY); return; }
+      if (entradaBloqueada()) return;
+      if (performance.now() - ultimoDestino < INTERVALO_ARRASTRE) return;
+      ordenarMovimiento(e.clientX, e.clientY, false);
+    });
+
+    const soltar = () => { punteroPulsado = false; };
+    lienzo.addEventListener('pointerup', soltar);
+    lienzo.addEventListener('pointercancel', soltar);
+    lienzo.addEventListener('pointerleave', () => {
+      PuntosInteres.resaltar(null);
+      Habitantes.resaltar(null);
+      UI.etiquetaPunto(null);
+    });
+  }
+
+  /** Resalta el personaje o punto de interés bajo el ratón y muestra su nombre. */
+  function actualizarHover(clientX, clientY) {
+    const m = Mundo.pantallaAMundo(clientX, clientY);
+    const bloqueada = entradaBloqueada();
+    // Los personajes tienen prioridad sobre los puntos de interés
+    const hab = bloqueada ? null : Habitantes.personajeEn(m.x, m.y);
+    const punto = bloqueada || hab ? null : PuntosInteres.puntoEn(m.x, m.y);
+    Habitantes.resaltar(hab ? hab.id : null);
+    PuntosInteres.resaltar(punto ? punto.id : null);
+    lienzo.style.cursor = hab || punto ? 'pointer' : '';
+    let texto = null;
+    if (hab) texto = hab.etiqueta;
+    else if (punto) texto = punto.nombre + (PuntosInteres.visitadoHoy(punto) ? ' · visitado hoy' : '');
+    UI.etiquetaPunto(texto ? { texto, x: clientX, y: clientY } : null);
+  }
+
+  function ordenarMovimiento(clientX, clientY, conEfecto) {
+    irHacia(Mundo.pantallaAMundo(clientX, clientY), conEfecto);
+  }
+
+  /** Click en el mapa grande: ir hasta allí como si se pulsara en el mundo. */
+  function viajarA(x, y) {
+    if (!entradaBloqueada()) irHacia({ x, y }, true);
+  }
+
+  function irHacia(p, conEfecto) {
+    ultimoDestino = performance.now();
+    // Click en un personaje: se camina hasta su lado para hablar con él
+    const hab = Habitantes.personajeEn(p.x, p.y);
+    // Click en un punto de interés: se camina hasta su base
+    const punto = hab ? null : PuntosInteres.puntoEn(p.x, p.y);
+    const destino = (hab && Habitantes.destinoPara(hab.id, Jugador.x, Jugador.y)) || punto || p;
+    const ok = Jugador.irA(destino.x, destino.y);
+    objetivoPunto = ok ? punto : null;
+    objetivoPersonaje = ok ? hab : null;
+    // Fase 3B: el personaje te espera en vez de seguir con lo suyo
+    if (ok && hab && hab.tipo === 'personaje') Habitantes.retener(hab.id);
+    if (conEfecto) Mundo.efectoClick(destino.x, destino.y, ok);
+  }
+
+  /* ---------- Bucle principal ---------- */
+  function bucle(ahora) {
+    // dt limitado para evitar saltos tras cambiar de pestaña
+    const dt = Math.min(0.05, Math.max(0, (ahora - ultimoTiempo) / 1000));
+    ultimoTiempo = ahora;
+
+    if (enPartida) {
+      const llego = Jugador.actualizar(dt);
+      const foco = Jugador.posicion();
+      PuntosInteres.actualizar(dt);
+      Habitantes.actualizar(dt, foco);
+      Vida.actualizar(dt);   // tumbas que encuentras al pasar (fase 3B)
+      Mundo.actualizar(dt, foco);
+      Exploracion.actualizar(dt);
+      Minimapa.actualizar(dt);
+      Avisos.actualizar(dt);
+      Tutorial.actualizar(dt);
+      UI.marcarDiario(Vida.noticiasNuevas());
+      Mundo.dibujar(
+        [Jugador.entidad, ...PuntosInteres.entidades(), ...Habitantes.entidades()],
+        foco, PuntosInteres.luces());
+
+      // Al llegar a un punto de interés se dispara su evento
+      if (llego && objetivoPunto) {
+        const punto = objetivoPunto;
+        objetivoPunto = null;
+        if (PuntosInteres.cercaDe(punto, Jugador.x, Jugador.y)) Flujo.visitarPunto(punto);
+      }
+      // Al llegar junto a un personaje se habla con él (o se examinan sus restos)
+      if (llego && objetivoPersonaje) {
+        const obj = objetivoPersonaje;
+        objetivoPersonaje = null;
+        if (Habitantes.cercaDe(obj.id, Jugador.x, Jugador.y)) {
+          if (obj.tipo === 'restos') Flujo.examinarRestos(obj.id);
+          else Flujo.hablarCon(obj.id);
+        }
+      }
+
+      // Guardado automático: al llegar al destino o cada pocos segundos si se ha movido
+      relojGuardado += dt;
+      if (llego || relojGuardado >= AUTOGUARDADO_SEG) {
+        relojGuardado = 0;
+        const movido = Math.hypot(Jugador.x - ultimaPosGuardada.x, Jugador.y - ultimaPosGuardada.y);
+        if (!(movido <= 1)) { // también cubre el caso NaN
+          guardar();
+          UI.mostrarAviso('Guardado automático', true);
+        }
+      }
+    }
+
+    UI.actualizar(dt);
+    requestAnimationFrame(bucle);
+  }
+
+  return { iniciar, guardar };
+})();
+
+window.addEventListener('DOMContentLoaded', Juego.iniciar);
