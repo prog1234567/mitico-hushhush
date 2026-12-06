@@ -29,7 +29,10 @@ const Conversacion = (() => {
     { id: 'ayudar', texto: 'Ofrecer tu ayuda' },
     { id: 'favor', texto: 'Pedir un favor' },
     { id: 'comerciar', texto: 'Comerciar' },
+    { id: 'hotel', texto: 'Habitación del hotel' },
     { id: 'regalar', texto: 'Regalarle algo' },
+    { id: 'guerra', texto: 'Asuntos de guerra…' },
+    { id: 'banda', texto: 'Tratos y saberes…' },
     { id: 'acciones', texto: 'Otras acciones…' },
     { id: 'amenazar', texto: 'Amenazar' },
     { id: 'despedirse', texto: 'Despedirte' },
@@ -158,7 +161,9 @@ const Conversacion = (() => {
     const st = Mente.estado(id), pe = st.personalidad;
     const fama = { heroe: 0.15, sospechoso: -0.15, buscado: -0.3 }[Justicia.estadoReputacion(st.ubicacion.zona)] || 0;
     const trato = (ConfigMundo.zonas[st.ubicacion.zona] || {}).trato || 0;
-    return Util.limitar(fama + trato + 0.2 + st.opinion / 160 + (st.emociones.confianza - 50) / 200 +
+    const fameBando = typeof Guerra !== 'undefined' && Guerra.bandoDePersonaje(id)
+      ? Guerra.reputacionBando(Guerra.bandoDePersonaje(id)) * 0.002 : 0;
+    return Util.limitar(fama + fameBando + trato + 0.2 + st.opinion / 160 + (st.emociones.confianza - 50) / 200 +
       pe.sociabilidad * 0.1 - pe.codicia * 0.2, 0.05, 0.9);
   }
 
@@ -197,6 +202,21 @@ const Conversacion = (() => {
     }
     const reputacion = Justicia.estadoReputacion(st.ubicacion.zona);
     if (PLANTILLAS.reputacion[reputacion]) frase += ' ' + elegir(PLANTILLAS.reputacion[reputacion]);
+    if (typeof Guerra !== 'undefined' && !Mente.esNino(id)) {
+      const bando = Guerra.bandoDePersonaje(id);
+      const fase = Guerra.fase();
+      if (bando) {
+        const repB = Guerra.estadoReputacionBando(bando);
+        if (repB === 'aliado') frase += ' Te consideramos uno de los nuestros.';
+        else if (repB === 'enemigo') frase += ' En este bando no olvidamos lo que has hecho contra nosotros.';
+      }
+      if (Guerra.tension() >= 0.3 && Estado.aleatorio() < 0.45) {
+        const d = Mente.definicion(id);
+        const post = d.posturaGuerra || 'neutral';
+        const frases = (DatosGuerra.FRASES_GUERRA[post] || {})[fase];
+        if (frases && frases.length) frase += ' ' + elegir(frases);
+      }
+    }
     partes.push(comillas(rellenar(frase, id)));
     return partes.join('\n');
   }
@@ -206,24 +226,34 @@ const Conversacion = (() => {
     const c = Mente.charlaDeHoy(id);
     const habla = quiereHablar(id);
     const no = 'No quiere hablar contigo';
+    const d = Mente.definicion(id);
+    const esHotel = !!(d && d.hotelServicio);
+    const opsGuerra = typeof Guerra !== 'undefined' && habla ? Guerra.opcionesConversacion(id) : [];
+    const opsBanda = typeof Banda !== 'undefined' && habla ? Banda.opcionesConversacion(id) : [];
     const motivos = {
       saludar: habla ? '' : no,
       rumores: !habla ? no : c.rumorNegado ? 'Hoy ya no te contará nada' : '',
       ayudar: !habla ? no : c.ayuda ? 'Ya le has ayudado hoy' : '',
       favor: !habla ? no : c.favor ? 'Ya le has pedido un favor hoy' : '',
-      amenazar: Acciones.dormido(id) ? 'Está dormido' : '',
+      amenazar: Acciones.dormido(id) ? 'Está dormido' : Mente.esNino(id) ? 'Es un niño' : '',
       comerciar: !habla ? no : Inventario.comercia(id) ? '' : 'No te tiene confianza para tratos',
+      hotel: Acciones.dormido(id) ? 'Está dormido' : '',
       regalar: !habla ? no : Inventario.lista().length ? '' : 'No llevas nada',
+      guerra: !habla ? no : '',
+      banda: !habla ? no : '',
       acciones: '',
       despedirse: '',
     };
-    const opciones = ACCIONES.map((a, indice) => ({
-      indice,
-      texto: a.texto + (a.id === 'ayudar' ? ' (pasa el tiempo)' : ''),
-      disponible: !motivos[a.id],
-      motivo: motivos[a.id],
-      probabilidad: a.id === 'favor' && !motivos.favor ? probabilidadFavor(id) : null,
-    }));
+    const opciones = ACCIONES
+      .map((a, indice) => ({
+        id: a.id,
+        indice,
+        texto: a.texto + (a.id === 'ayudar' ? ' (pasa el tiempo)' : ''),
+        disponible: !motivos[a.id],
+        motivo: motivos[a.id],
+        probabilidad: a.id === 'favor' && !motivos.favor ? probabilidadFavor(id) : null,
+      }))
+      .filter((o) => (o.id !== 'hotel' || esHotel) && (o.id !== 'guerra' || opsGuerra.length > 0) && (o.id !== 'banda' || opsBanda.length > 0));
     return { id: 'charla-' + id, titulo: titulo(id), texto, tipoNombre: TIPO.nombre, tipoColor: TIPO.color, opciones };
   }
 
@@ -244,7 +274,10 @@ const Conversacion = (() => {
       saludar, rumores, ayudar, favor, amenazar, despedirse,
       // Fase 4: flow.js abre el submenú correspondiente
       comerciar: () => ({ submenu: 'comercio' }),
+      hotel: () => ({ submenu: 'hotel' }),
       regalar: () => ({ submenu: 'regalo' }),
+      guerra: () => ({ submenu: 'guerra' }),
+      banda: () => ({ submenu: 'banda' }),
       acciones: () => ({ submenu: 'acciones' }),
     })[accion](id, lugar);
     return Object.assign({ titulo: titulo(id), tipoNombre: TIPO.nombre, tipoColor: TIPO.color, cambios: [] }, r);
@@ -297,6 +330,7 @@ const Conversacion = (() => {
       return { fin: true, texto: comillas(rellenar(elegir(PLANTILLAS.rechazaAyuda), id)) };
     }
     c.ayuda = true;
+    Estado.sumarHuella('ayudas', 1);
     const tarea = d.tarea || 'Le echas una mano con sus cosas durante un buen rato.';
     const cambios = Estado.aplicarEfectos({
       stats: { karma: 2 },

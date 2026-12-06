@@ -45,6 +45,11 @@ const Juego = (() => {
       alCrearPerfil: crearPerfil,
       alGuardar: () => { guardar(); UI.mostrarAviso('Partida guardada'); },
       alGuardarYSalir: guardarYSalir,
+      alMarcharse: async () => {
+        if (!enPartida || Flujo.ocupado) return;
+        const ok = await UI.confirmar('¿Seguro que quieres marcharte del valle para siempre? Tu partida terminará aquí.', 'Marcharse');
+        if (ok) Flujo.marcharse();
+      },
       alPulsarDiario: abrirDiario,
       alDescansar: () => { if (!entradaBloqueada()) Flujo.descansar(); },
     });
@@ -57,6 +62,15 @@ const Juego = (() => {
     Flujo.configurar({
       guardar,
       alTerminarPartida: guardarYSalir,
+      alReiniciarPerfil: () => {
+        if (!perfil) return;
+        const id = perfil.id;
+        Flujo.cancelar();
+        enPartida = false;
+        Estado.activar(null);
+        Perfiles.reiniciarPartida(id);
+        iniciarPartida(id, true);
+      },
     });
 
     enlazarEntrada();

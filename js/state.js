@@ -205,6 +205,12 @@ const Estado = (() => {
     // Fase 4: inventarios, objetos del suelo e investigaciones
     Inventario.normalizar(o);
     Justicia.normalizar(o);
+    if (typeof Hotel !== 'undefined') Hotel.normalizar(o);
+    if (typeof Guerra !== 'undefined') Guerra.normalizar(o);
+    if (typeof Conocimiento !== 'undefined') Conocimiento.normalizar(o);
+    if (typeof Espiritu !== 'undefined') Espiritu.normalizar(o);
+    if (typeof Banda !== 'undefined') Banda.normalizar(o);
+    if (typeof Final !== 'undefined') Final.normalizar(o);
     // Fase 5: zona actual del jugador y viaje a medias
     Viaje.normalizar(o);
 
@@ -352,6 +358,20 @@ const Estado = (() => {
     }
     if (cond.reputacion && !cond.reputacion.includes(Justicia.estadoReputacion(ctx.zona))) motivos.push('No con tu fama aquí');
 
+    // Fase 6B: condiciones de guerra y reputación por bando
+    if (typeof Guerra !== 'undefined') {
+      if (cond.faseGuerra && !cond.faseGuerra.includes(Guerra.fase())) motivos.push('No en este momento del conflicto');
+      if (cond.alistado !== undefined) {
+        const al = p.guerra ? p.guerra.alistado : null;
+        if (cond.alistado === true && !al) motivos.push('Necesitas estar alistado en un bando');
+        else if (cond.alistado === false && al) motivos.push('No estando alistado en un bando');
+        else if (typeof cond.alistado === 'string' && al !== cond.alistado) motivos.push('No perteneces a ese bando');
+      }
+      for (const [b, rango] of Object.entries(cond.reputacionBando || {})) {
+        if (!cumpleRango(Guerra.reputacionBando(b), rango)) motivos.push('Por tu reputación con ese bando');
+      }
+    }
+
     // Personajes (fase 3A): estado vital, opinión, emociones, recuerdos…
     for (const [ref, c] of Object.entries(cond.personajes || {})) {
       motivos.push(...Mente.evaluarCondicion(ref, c, ctx));
@@ -385,7 +405,13 @@ const Estado = (() => {
       if (delta) cambios.push({ texto: `${nombreStat(k)} ${firmar(delta)}`, signo: Math.sign(delta) });
     }
 
-    for (const [k, v] of Object.entries(ef.flags || {})) p.flags[k] = v;
+    for (const [k, v] of Object.entries(ef.flags || {})) {
+      if (k === 'herido' && v === true && !p.flags.herido) sumarHuella('heridasSufridas', 1);
+      p.flags[k] = v;
+      if (v === true && k.startsWith('conocimiento_') && typeof Conocimiento !== 'undefined') {
+        Conocimiento.descubrir(k.slice(13));
+      }
+    }
 
     for (const [k, n] of Object.entries(ef.sumarFlags || {})) {
       const antes = Number(p.flags[k]) || 0;
@@ -437,6 +463,28 @@ const Estado = (() => {
       const rol = obtenerRol(p.rolOculto);
       cambios.push({ texto: `Has descubierto quién eres: ${rol ? rol.nombre : '???'}`, signo: 0, especial: true });
     }
+
+    // Fase 6B: efectos de guerra y reputación por bando
+    if (typeof Guerra !== 'undefined') {
+      if (ef.tensionGuerra) {
+        Guerra.sumarTension(ef.tensionGuerra);
+        cambios.push({ texto: `Tensión de guerra ${firmar(Math.round(ef.tensionGuerra * 100))} %`, signo: ef.tensionGuerra > 0 ? -1 : 1 });
+      }
+      for (const [b, n] of Object.entries(ef.reputacionBando || {})) {
+        if (!n) continue;
+        Guerra.sumarReputacionBando(b, n);
+        const nb = b === 'pueblo' ? 'el Pueblo' : 'el Oasis';
+        cambios.push({ texto: `Reputación con ${nb} ${firmar(n)}`, signo: Math.sign(n) });
+      }
+      if (ef.treguaDias && p.guerra) {
+        p.guerra.treguaHastaDia = p.dia + ef.treguaDias;
+        cambios.push({ texto: `Tregua hasta el día ${p.guerra.treguaHastaDia}`, signo: 1 });
+      }
+      if (ef.desenlaceGuerra) {
+        Guerra.resolverDesenlace(ef.desenlaceGuerra);
+        cambios.push({ texto: 'Se decide el desenlace de la guerra', signo: 0, especial: true });
+      }
+    }
     return cambios;
   }
 
@@ -476,6 +524,13 @@ const Estado = (() => {
     p.ultimoEvento = id;
   }
 
+  function sumarHuella(clave, n = 1) {
+    if (!p) return 0;
+    if (!esObjeto(p.huella)) p.huella = {};
+    p.huella[clave] = Math.max(0, (Number(p.huella[clave]) || 0) + n);
+    return p.huella[clave];
+  }
+
   /* =================================================================
    * VISTAS PARA LA INTERFAZ
    * ================================================================= */
@@ -509,7 +564,10 @@ const Estado = (() => {
       flags: Object.entries(p.flags).map(([k, v]) => ({ nombre: k, valor: v })),
       relaciones: Object.entries(p.relaciones).map(([k, v]) => ({ nombre: nombrePersonaje(k), valor: v })),
       habitantes: Mente.resumenFinal(),
-      mundo: Vida.resumenFinal(),
+      mundo: Vida.resumenFinal()
+        .concat(typeof Guerra !== 'undefined' ? Guerra.resumenFinal() : [])
+        .concat(typeof Conocimiento !== 'undefined' ? Conocimiento.resumenFinal() : [])
+        .concat(typeof Espiritu !== 'undefined' ? Espiritu.resumenFinal() : []),
       eventosVividos: Object.values(p.eventosVistos).reduce((s, n) => s + n, 0),
       semilla: p.semilla,
     };
@@ -533,6 +591,7 @@ const Estado = (() => {
     aplicarEfectos,
     registrar,
     marcarEvento,
+    sumarHuella,
     obtenerRol,
     ventajaEspecie,
     nombreMomento,

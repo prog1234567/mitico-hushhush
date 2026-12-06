@@ -53,7 +53,7 @@ const Habitantes = (() => {
       const h = {
         id: def.id,
         def,
-        apariencia: { especie: def.especie, color: def.color, pelaje: def.pelaje || null },
+        apariencia: { especie: def.especie, color: def.color, pelaje: def.pelaje || null, nino: Mente.esNino(def.id) },
         fase: i * 2.3 + 1,   // para que no giren la cabeza todos a la vez
         pos: null,           // posición visible { x, y }
         meta: null,          // a dónde va ahora (la ubicación lógica o un paseo)

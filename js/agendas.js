@@ -281,6 +281,7 @@ const Agendas = (() => {
       const max = spec.max != null ? spec.max : -20;
       const pe = Mente.estado(id).personalidad;
       return mejor(id, candidatos(id), (o) => {
+        if (Mente.esNino(o)) return null;
         const r = Mente.relacion(id, o);
         if (r > max) return null;
         return -r / 100 + pe.rencor * 0.2 + fuerzaMemoria(id, { tipos: DatosVida.OFENSAS, rol: 'victima', de: o }) * 0.3;
@@ -296,9 +297,11 @@ const Agendas = (() => {
       });
     },
     amado(id, spec) {
+      if (Mente.esNino(id)) return null;
       const min = spec.min != null ? spec.min : 35;
       const v = vida(id);
       return mejor(id, candidatos(id), (o) => {
+        if (Mente.esNino(o)) return null;
         const r = Mente.relacion(id, o);
         if (r < min || vinculo(id, o) === 'familia') return null;
         const vo = vida(o);
@@ -310,6 +313,7 @@ const Agendas = (() => {
       const minM = spec.minMonedas || 4, maxR = spec.maxRelacion != null ? spec.maxRelacion : 30;
       const z = Mente.estado(id).ubicacion.zona;
       return mejor(id, candidatos(id), (o) => {
+        if (Mente.esNino(o)) return null;
         const vo = vida(o), r = Mente.relacion(id, o);
         if (vo.monedas < minM || r > maxR || vinculo(id, o) === 'familia') return null;
         return Math.min(1, vo.monedas / 20) * (1 - Math.max(0, r) / 100) + (Mente.estado(o).ubicacion.zona === z ? 0.2 : 0);
@@ -383,6 +387,7 @@ const Agendas = (() => {
 
   /** ¿Puede plantearse la acción? (requisitos de dinero, cargo…) */
   function cumpleRequisitos(id, acc) {
+    if (Mente.esNino(id) && ['crimen', 'violencia', 'romance', 'cargo'].includes(acc.categoria)) return false;
     const q = acc.requiere;
     if (!q) return true;
     if (q.monedas != null && vida(id).monedas < q.monedas) return false;

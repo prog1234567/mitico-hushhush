@@ -158,6 +158,7 @@ const Justicia = (() => {
         if (delito) delito.tipo = 'asesinato';
         dejarCuerpo(v.objetivo, delito);
         Mente.matar(v.objetivo, { autor: 'jugador', lugar, privado: true });
+        Estado.sumarHuella('muertesCausadas', 1);
       } else {
         Mente.cambiarEstado(v.objetivo, 'herido', { dias: 3 });
         if (delito) conocer(delito);
@@ -211,6 +212,7 @@ const Justicia = (() => {
   function conocer(d) {
     if (d.conocido) return;
     d.conocido = true;
+    Estado.sumarHuella('delitosDescubiertos', 1);
     sumarReputacion(d.zona, -3);
   }
 
@@ -416,16 +418,36 @@ const Justicia = (() => {
   /** Cárcel: pierdes días, te quitan armas y botín, y la cuenta queda saldada. */
   function encarcelar(a, d) {
     const castigo = castigoDe(d);
+    const gravesPrevios = datos().delitos.filter((x) => x.culpable === 'jugador' && (x.tipo === 'asesinato' || x.tipo === 'envenenamiento')).length;
+    const recompensaZona = d ? zona(d.zona).recompensa : 0;
     for (const inst of Inventario.lista().slice()) {
       if (inst.robadoA || inst.delito != null || Inventario.tiene(inst, 'arma') || Inventario.tiene(inst, 'veneno')) Inventario.quitar(inst);
     }
     for (const z of Object.values(datos().reputacion)) z.recompensa = 0;
     for (const x of datos().delitos) if (!x.cerrado && (x === d || x.buscado)) { x.cerrado = true; x.culpable = 'jugador'; }
+
+    // Ejecución si reincide en crímenes capitales o acumula enorme recompensa
+    if (d && (d.tipo === 'asesinato' || d.tipo === 'envenenamiento') &&
+        (gravesPrevios >= 1 || recompensaZona >= ConfigMundo.finales.umbralRecompensaEjecucion) &&
+        azar(ConfigMundo.finales.probEjecucionGrave) && typeof Final !== 'undefined') {
+      Final.marcarTemprano('ejecucion', `Tras tantos crímenes graves, la justicia ${DatosBiomas.conPreposicion('de', d.zona)} dictó sentencia definitiva.`);
+      partida().terminada = true;
+      return { carcel: 0, texto: 'El tribunal no concede clemencia tras tus crímenes repetidos. Tu camino termina aquí.' };
+    }
+
     if (d && (d.tipo === 'asesinato' || d.tipo === 'envenenamiento')) zona(d.zona).destierro = partida().dia + castigo.dias + C().diasDestierro;
+    const destierrosActivos = Object.values(datos().reputacion).filter((r) => r.destierro > partida().dia).length;
+    if (destierrosActivos >= ConfigMundo.finales.destierrosPermanentes && typeof Final !== 'undefined') {
+      Final.marcarTemprano('destierro', 'Te han cerrado las puertas de las tierras habitadas para siempre.');
+      partida().terminada = true;
+      return { carcel: 0, texto: 'Ya no eres bienvenido en ninguna comarca del valle. Quedas desterrado para siempre.' };
+    }
+    const avisoGrave = d && (d.tipo === 'asesinato' || d.tipo === 'envenenamiento')
+      ? ' (Aviso: un crimen grave más podría costarte la ejecución o el destierro permanente.)' : '';
     return {
       carcel: castigo.dias,
       texto: `La puerta del calabozo se cierra. Pasarás ${castigo.dias} días a la sombra y se quedan con tus armas.` +
-        (d && zona(d.zona).destierro > partida().dia ? ` Después quedas desterrado ${DatosBiomas.conPreposicion('de', d.zona)}.` : ''),
+        (d && zona(d.zona).destierro > partida().dia ? ` Después quedas desterrado ${DatosBiomas.conPreposicion('de', d.zona)}.` : '') + avisoGrave,
     };
   }
 

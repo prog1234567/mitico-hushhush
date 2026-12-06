@@ -163,7 +163,11 @@ const Viaje = (() => {
     const V = C();
     const base = V.probEvento[zona] != null ? V.probEvento[zona] : 0.25;
     const m = V.porMomento[partida().momento] || 1;
-    return Util.limitar(base * m * (1 + V.porMomentoExtra * Math.max(0, momentos - 1)), 0, V.maxProbEvento);
+    let guerraMult = 1;
+    if (typeof Guerra !== 'undefined' && (zona === 'bosque' || zona === 'desierto')) {
+      guerraMult = ConfigMundo.guerra.viajeRiesgoGuerra[Guerra.fase()] || 1;
+    }
+    return Util.limitar(base * m * guerraMult * (1 + V.porMomentoExtra * Math.max(0, momentos - 1)), 0, V.maxProbEvento);
   }
 
   /** Punto de una ruta (lista de puntos) a una fracción f de su longitud. */
@@ -221,8 +225,18 @@ const Viaje = (() => {
     else if (rep === 'heroe') avisos.push(`En ${DatosBiomas.enFrase(llegaA)} te reciben como a un héroe.`);
     if (rz.destierro > p.dia) avisos.push(`Te desterraron de allí hasta el día ${rz.destierro}.`);
     if (rz.recompensa > 0) avisos.push(`Ofrecen ${rz.recompensa} monedas por tu cabeza.`);
-    if (p.flags.herido) avisos.push('Estás herido: el viaje será duro.');
+    if (p.flags.herido) avisos.push('Estás herido: el viaje será duro y otra herida podría ser fatal.');
     if (!(Number(p.flags.provisiones) > 0) && momentos >= 3) avisos.push('No llevas provisiones para un viaje tan largo.');
+    if (typeof Guerra !== 'undefined') {
+      const f = Guerra.fase();
+      if ((f === 'escaramuzas' || f === 'guerraAbierta') && (cruzadas.includes('bosque') || cruzadas.includes('desierto'))) {
+        avisos.push(f === 'guerraAbierta' ? 'Hay guerra abierta: patrullas y emboscadas vigilan el camino.' : 'Hay escaramuzas en el camino entre el Pueblo y el Oasis.');
+      }
+      const bDest = Guerra.bandoDeZona(llegaA);
+      if (bDest && Guerra.estadoReputacionBando(bDest) === 'enemigo') {
+        avisos.push(`Eres considerado enemigo en ${DatosBiomas.enFrase(llegaA)}.`);
+      }
+    }
     if (llegada.terminada) avisos.push('El viaje no terminará antes del final de tu historia.');
     const [r0, r1] = C().riesgo;
     const riesgo = probEvento < r0 ? 'bajo' : probEvento < r1 ? 'medio' : 'alto';

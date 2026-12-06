@@ -384,7 +384,11 @@ const Vida = (() => {
 
   function iniciarDisputa(k, anterior, motivo) {
     const p = partida(), c = mundo().cargos[k], def = DatosVida.CARGOS[k];
-    const posibles = Mente.IDS.filter((id) => Agendas.libre(id) && !Agendas.cargoDe(id));
+    const lugarC = DatosVida.LUGARES[def.lugar];
+    const zonaCargo = lugarC ? lugarC.zona : null;
+    const todos = Mente.IDS.filter((id) => Agendas.libre(id) && !Agendas.cargoDe(id) && !Mente.esNino(id));
+    const locales = zonaCargo ? todos.filter((id) => Mente.definicion(id).zona === zonaCargo) : [];
+    const posibles = locales.length ? locales : todos;
     const puntuados = posibles.map((id) => {
       const pe = Mente.estado(id).personalidad;
       let s = popularidad(id) + Estado.aleatorio() * 0.2;

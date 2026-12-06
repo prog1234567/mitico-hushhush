@@ -307,4 +307,91 @@ const ConfigMundo = Object.freeze({
     monedasPorDefecto: 6,
     variacionInicial: 0.4,          // ± 40 % de las monedas iniciales según la semilla
   },
+
+  /* ---------------------------------------------------------------
+   * EL HOTEL DEL PUEBLO (fase 6A)
+   * --------------------------------------------------------------- */
+  hotel: {
+    precioNoche: 4,                 // monedas por noche (ajustable)
+    capacidadCofre: 6,              // huecos del cofre de tu habitación
+    recargoSospechoso: 1.5,         // multiplicador si eres sospechoso o tienes mala opinión
+    probRoboSiDescuido: 0.12,       // posibilidad de que roben/registren tu cuarto si dejas cosas sin pagar o lejos
+    probDelacionPosadera: 0.35,     // posibilidad de que Hortensia/Lalo te delaten si eres buscado
+    factorEventoNoche: 0.25,        // riesgo reducido de evento nocturno al dormir en el hotel
+  },
+
+  /* ---------------------------------------------------------------
+   * EL MERCADO DEL PUEBLO (fase 6A)
+   * --------------------------------------------------------------- */
+  mercado: {
+    diasRotacionRaros: 3,           // cada cuántos días cambian los objetos raros
+    diasVendedorAmbulante: 3,       // cada cuántos días visita el mercado el vendedor ambulante
+    tensionGuerraArmas: 0.5,        // subida máxima de armas y medicinas con la tensión de guerra
+    factorOfertaVenta: 0.08,        // bajada de precio por cada unidad vendida del mismo objeto
+    probReconocerRobado: 0.45,      // probabilidad de que un vendedor del pueblo reconozca algo robado
+  },
+
+  /* ---------------------------------------------------------------
+   * LA GUERRA: Pueblo vs Aldea del Oasis (fase 6B)
+   * --------------------------------------------------------------- */
+  guerra: {
+    tensionInicial: 0.15,           // tensión inicial (usa partida.mundo.tensionGuerra)
+    tensionFinal: 0.85,             // tensión objetivo hacia el día 30 si nadie la frena
+    curva: 1.35,                    // >1: sube despacio al inicio y se acelera al final
+    umbralEscaramuzas: 0.35,        // tensión desde la que empiezan las escaramuzas
+    umbralGuerraAbierta: 0.70,      // tensión desde la que estalla la guerra abierta
+    azarDiario: 0.05,               // variación diaria con la semilla de la partida
+    pesoDirector: 0.12,             // cuánto empuja la tensión del director del mundo
+    enfriamientoTregua: 0.04,       // bajada diaria de tensión durante una tregua
+    diasTregua: 4,                  // duración por defecto de una tregua
+    probEscaramuzaDia: { pazTensa: 0.03, escaramuzas: 0.34, guerraAbierta: 0.68 },
+    probBajaEscaramuza: { escaramuzas: 0.14, guerraAbierta: 0.30 },
+    probReclutamientoDia: 0.18,
+    probDesercionDia: 0.12,
+    probEspiaDia: 0.08,
+    probRefugiadoDia: 0.12,
+    pagoArma: 8,                    // monedas base por entregar un arma a un bando
+    pagoMensaje: 6,                 // monedas por entregar un mensaje de guerra
+    umbralReputacionBando: { aliado: 40, bienvenido: 15, hostil: -15, enemigo: -40 },
+    precioPorReputacionBando: 0.002, // cada punto de reputación de bando ajusta un 0,2 % el precio
+    viajeRiesgoGuerra: { pazTensa: 1, escaramuzas: 1.25, guerraAbierta: 1.6, desenlace: 1 },
+  },
+
+  /* ---------------------------------------------------------------
+   * BANDA DE LOS ROTOS (Ruinas) Y MONTAÑA (fase 6C)
+   * --------------------------------------------------------------- */
+  banda: {
+    umbralAliado: 35,
+    umbralHostil: -20,
+    descuentoMiembro: 0.2,          // 20 % más barato en el mercado negro
+    recargoHostil: 1.35,
+    pagoTrafico: 10,                // monedas por aprovechar el tráfico de armas
+  },
+
+  /* ---------------------------------------------------------------
+   * ESPÍRITU DEL BOSQUE Y ENTRENAMIENTO (fase 6C)
+   * --------------------------------------------------------------- */
+  espiritu: {
+    x: 2064, y: 1084,               // Claro de los susurros
+    radio: 32,                      // distancia para hablar con él
+    cambioPorTala: -12,             // opinión si se daña el bosque
+    cambioPorAyuda: 10,             // opinión si se ayuda al bosque
+  },
+  entrenamiento: {
+    costeMonedas: 4,
+    subidaStat: 4,
+    tiempo: 1,
+  },
+
+  /* ---------------------------------------------------------------
+   * FINALES Y FINALES TEMPRANOS (fase 7)
+   * --------------------------------------------------------------- */
+  finales: {
+    probMuerteHeridoEnPelea: 0.25,  // si ya estás herido y fallas un ataque violento
+    probMuerteHeridoEnEvento: 0.22, // si ya estás herido y sufres otra herida en amenaza/emboscada
+    probEjecucionGrave: 0.45,       // si te arrestan por asesinato/veneno con historial grave
+    umbralRecompensaEjecucion: 40,  // recompensa mínima para arriesgarte a ejecución al ser detenido
+    destierrosPermanentes: 2,       // zonas con destierro activo simultáneo → destierro permanente
+    velocidadEscritura: 95,         // letras por segundo al mostrar la crónica final
+  },
 });

@@ -46,17 +46,33 @@ const Decorados = (() => {
     columnaRota:   { pie: { w: 1, h: 1 }, bloquea: true, copa: 0, sombra: 6, mini: 'muro' },
     estatua:       { pie: { w: 1, h: 1 }, bloquea: true, copa: 30, sombra: 7, mini: 'muro' },
     torre:         { pie: { w: 3, h: 2 }, bloquea: true, copa: 58, sombra: 22, mini: 'muro' },
-    casa:          { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#9a4a3a', chimenea: { x: 9, y: -40 }, variantes: 3 },
+    casa:          { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#9a4a3a', chimenea: { x: 9, y: -40 }, variantes: 4 },
     posada:        { pie: { w: 4, h: 2 }, bloquea: true, copa: 46, sombra: 0, mini: '#8a3a2e', chimenea: { x: -18, y: -46 } },
     concejo:       { pie: { w: 4, h: 2 }, bloquea: true, copa: 52, sombra: 0, mini: '#5a4a7a' },
     taller:        { pie: { w: 3, h: 2 }, bloquea: true, copa: 36, sombra: 0, mini: '#7a5a3a', chimenea: { x: 12, y: -36 } },
-    puesto:        { pie: { w: 2, h: 1 }, bloquea: true, copa: 22, sombra: 0, mini: '#c9a545', variantes: 3 },
+    botica:        { pie: { w: 3, h: 2 }, bloquea: true, copa: 42, sombra: 0, mini: '#3f8f7a', chimenea: { x: -10, y: -40 } },
+    templo:        { pie: { w: 3, h: 2 }, bloquea: true, copa: 50, sombra: 0, mini: '#b0a698' },
+    herreria:      { pie: { w: 3, h: 2 }, bloquea: true, copa: 38, sombra: 0, mini: '#5a4a44', chimenea: { x: 10, y: -38 } },
+    panaderia:     { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#c4703a', chimenea: { x: -10, y: -40 } },
+    establo:       { pie: { w: 3, h: 2 }, bloquea: true, copa: 36, sombra: 0, mini: '#7a5230' },
+    puesto:        { pie: { w: 2, h: 1 }, bloquea: true, copa: 22, sombra: 0, mini: '#c9a545', variantes: 4 },
     fuente:        { pie: { w: 2, h: 1 }, bloquea: true, copa: 0, sombra: 0, mini: '#6fa8c8' },
     garita:        { pie: { w: 1, h: 1 }, bloquea: true, copa: 28, sombra: 7, mini: '#7a5a3a' },
     tienda:        { pie: { w: 2, h: 1 }, bloquea: true, copa: 24, sombra: 0, mini: '#c9a070', variantes: 2 },
+    casaAdobe:     { pie: { w: 3, h: 2 }, bloquea: true, copa: 36, sombra: 0, mini: '#c89a6a', variantes: 3 },
+    tiendaJefa:    { pie: { w: 4, h: 2 }, bloquea: true, copa: 42, sombra: 0, mini: '#b8463c' },
+    cuartelOasis:  { pie: { w: 3, h: 2 }, bloquea: true, copa: 38, sombra: 0, mini: '#9a704a' },
+    almacenAgua:   { pie: { w: 3, h: 2 }, bloquea: true, copa: 36, sombra: 0, mini: '#4593ab' },
+    camello:       { pie: { w: 2, h: 1 }, bloquea: true, copa: 22, sombra: 8, mini: null, variantes: 2 },
+    atalaya:       { pie: { w: 1, h: 1 }, bloquea: true, copa: 34, sombra: 8, mini: '#9a7a5a' },
     pozo:          { pie: { w: 1, h: 1 }, bloquea: true, copa: 18, sombra: 6, mini: '#8a7a6a' },
     costillar:     { pie: { w: 2, h: 1 }, bloquea: true, copa: 22, sombra: 0, mini: '#f0e6d0' },
     refugio:       { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#6a4a2e', chimenea: { x: 12, y: -40 } },
+    cabanaMontana: { pie: { w: 3, h: 2 }, bloquea: true, copa: 38, sombra: 0, mini: '#7a5230', chimenea: { x: 10, y: -38 }, variantes: 2 },
+    santuario:     { pie: { w: 3, h: 2 }, bloquea: true, copa: 46, sombra: 0, mini: '#9aa6b4' },
+    tiendaNegra:   { pie: { w: 2, h: 1 }, bloquea: true, copa: 24, sombra: 0, mini: '#3a3444' },
+    entradaTunel:  { pie: { w: 2, h: 1 }, bloquea: true, copa: 20, sombra: 0, mini: '#242228' },
+    barricada:     { pie: { w: 2, h: 1 }, bloquea: true, copa: 18, sombra: 4, mini: '#6b563c' },
     cueva:         { pie: { w: 3, h: 1 }, bloquea: true, copa: 0, sombra: 0, mini: '#20242c' },
     mojon:         { pie: { w: 1, h: 1 }, bloquea: true, copa: 14, sombra: 6, mini: 'roca' },
     arcoRuinas:    { pie: { w: 1, h: 1 }, bloquea: false, copa: 42, sombra: 0, mini: null },
@@ -305,7 +321,12 @@ const Decorados = (() => {
     },
 
     casa(v) {
-      const tejados = [['#9a4a3a', '#b85c48', '#6e3226'], ['#7a5a3a', '#94704a', '#58402a'], ['#4f5e7a', '#647494', '#3a4458']][v % 3];
+      const tejados = [
+        ['#9a4a3a', '#b85c48', '#6e3226'],
+        ['#7a5a3a', '#94704a', '#58402a'],
+        ['#4f5e7a', '#647494', '#3a4458'],
+        ['#4c6e4a', '#648a62', '#344c32'],
+      ][v % 4];
       const { lz, P } = lienzo(48, 44);
       // Paredes
       P(5, 20, 38, 23, '#d6c4a0'); P(5, 20, 38, 2, '#e8dabc'); P(38, 20, 5, 23, '#b8a682');
@@ -374,7 +395,7 @@ const Decorados = (() => {
     },
 
     puesto(v) {
-      const toldo = [['#b8463c', '#f2e6d0'], ['#3f8f7a', '#f2e6d0'], ['#d99a3a', '#f8f0dc']][v % 3];
+      const toldo = [['#b8463c', '#f2e6d0'], ['#3f8f7a', '#f2e6d0'], ['#d99a3a', '#f8f0dc'], ['#5d5d8f', '#f2e6d0']][v % 4];
       const { lz, P } = lienzo(32, 26);
       P(3, 9, 2, 16, '#5a3a22'); P(27, 9, 2, 16, '#5a3a22');
       P(2, 16, 28, 6, '#8a6442'); P(2, 16, 28, 1, '#a88058');                                 // mostrador
@@ -382,6 +403,95 @@ const Decorados = (() => {
       for (let x = 0; x < 32; x += 4) { P(x, 3, 4, 6, (x / 4) % 2 ? toldo[1] : toldo[0]); P(x, 9, 4, 2, (x / 4) % 2 ? toldo[1] : toldo[0]); }
       P(0, 2, 32, 1, '#5a3a22');
       return contorneado(lz, 16, 25);
+    },
+
+    botica() {
+      const { lz, P } = lienzo(48, 44);
+      P(5, 20, 38, 23, '#d8d4c4'); P(5, 20, 38, 2, '#ece8d8'); P(38, 20, 5, 23, '#b8b2a2');
+      P(20, 30, 8, 13, '#4e3c2c'); P(20, 30, 8, 2, '#6e5640'); P(26, 36, 1, 2, '#e6c160');
+      // Escaparate con frascos verdes y hierbas
+      P(8, 26, 9, 7, '#2a3a3c'); P(8, 26, 9, 1, '#5a4a3a');
+      P(10, 29, 2, 3, '#72d69a'); P(13, 28, 2, 4, '#a8e67a'); P(15, 30, 1, 2, '#e6c160');
+      P(31, 26, 8, 7, '#2a3a3c'); P(31, 26, 8, 1, '#5a4a3a'); P(33, 28, 3, 3, '#f2d27a');
+      // Tejado verde botica
+      for (let r = 0; r < 18; r++) {
+        const w = 10 + r * 2;
+        P(24 - w / 2 - 1, 3 + r, w + 2, 1, '#264d42');
+        P(24 - w / 2, 3 + r, w, 1, r % 4 === 0 ? '#264d42' : '#3a7a68');
+        P(24 - w / 2, 3 + r, Math.floor(w / 3), 1, '#4f9a84');
+      }
+      P(11, 2, 5, 9, '#7a6a5a'); P(11, 2, 5, 1, '#9a8a7a');
+      // Cartel colgante de mortero
+      P(31, 22, 6, 4, '#3f8f7a'); P(32, 23, 4, 2, '#d8f0e4');
+      return contorneado(lz, 24, 43);
+    },
+
+    templo() {
+      const { lz, P } = lienzo(50, 54);
+      P(6, 22, 38, 31, '#cfc8b8'); P(6, 22, 38, 2, '#e4ded0'); P(38, 22, 6, 31, '#aba494');
+      for (const x of [9, 38]) P(x, 24, 3, 29, '#bdb6a6');
+      // Puerta arqueada
+      P(20, 36, 10, 17, '#5a3a22'); P(21, 35, 8, 1, '#5a3a22'); P(20, 36, 10, 2, '#7a5236');
+      // Vidriera redonda
+      P(22, 26, 6, 6, '#3a4a6a'); P(23, 27, 2, 2, '#ffd27a'); P(25, 29, 2, 2, '#8fd0ff');
+      // Tejado y campanario
+      for (let r = 0; r < 16; r++) {
+        const w = 12 + r * 2;
+        P(25 - w / 2 - 1, 7 + r, w + 2, 1, '#4e4840');
+        P(25 - w / 2, 7 + r, w, 1, r % 4 === 0 ? '#4e4840' : '#6e665c');
+      }
+      P(21, 0, 8, 9, '#bdb6a6'); P(23, 2, 4, 5, '#2e2a24'); P(24, 3, 2, 3, '#e6c160');
+      return contorneado(lz, 25, 53);
+    },
+
+    herreria() {
+      const { lz, P } = lienzo(50, 42);
+      P(4, 18, 42, 23, '#9a8c82'); P(4, 18, 42, 2, '#b5a69b'); P(40, 18, 6, 23, '#786b62');
+      // Fragua abierta con brasa
+      P(8, 26, 12, 15, '#2b2422'); P(10, 31, 8, 6, '#b83c28'); P(11, 33, 6, 3, '#ff9a3c');
+      // Puerta
+      P(25, 28, 9, 13, '#5a3a22'); P(25, 28, 9, 2, '#7a5236');
+      // Yunque fuera
+      P(37, 36, 6, 2, '#3a3e48'); P(38, 38, 4, 3, '#2a2e36'); P(36, 35, 7, 1, '#687080');
+      // Tejado oscuro
+      for (let r = 0; r < 15; r++) {
+        const w = 16 + r * 2;
+        P(25 - w / 2 - 1, 3 + r, w + 2, 1, '#2b282c');
+        P(25 - w / 2, 3 + r, w, 1, r % 3 === 0 ? '#3a353a' : '#4f484e');
+      }
+      P(32, 0, 6, 10, '#5a5552'); P(32, 0, 6, 1, '#7a7470');
+      return contorneado(lz, 25, 41);
+    },
+
+    panaderia() {
+      const { lz, P } = lienzo(48, 44);
+      P(5, 20, 38, 23, '#e0cfa8'); P(5, 20, 38, 2, '#f0e2c0'); P(38, 20, 5, 23, '#bfa982');
+      P(20, 30, 8, 13, '#6b4a2f'); P(20, 30, 8, 2, '#8a6442'); P(26, 36, 1, 2, '#e6c160');
+      // Mostrador con hogazas
+      P(8, 27, 9, 6, '#3a2a1e'); P(8, 33, 9, 2, '#8a6442');
+      P(9, 31, 3, 2, '#d99a3a'); P(13, 31, 3, 2, '#e6b250');
+      P(31, 27, 6, 6, '#3a4a5a'); P(32, 28, 2, 2, '#f2d27a');
+      // Tejado terracota cálido
+      for (let r = 0; r < 18; r++) {
+        const w = 10 + r * 2;
+        P(24 - w / 2 - 1, 3 + r, w + 2, 1, '#7a3a1e');
+        P(24 - w / 2, 3 + r, w, 1, r % 4 === 0 ? '#8e4624' : '#c46a36');
+        P(24 - w / 2, 3 + r, Math.floor(w / 3), 1, '#dc824c');
+      }
+      P(11, 2, 5, 9, '#7a6a5a'); P(11, 2, 5, 1, '#9a8a7a');
+      return contorneado(lz, 24, 43);
+    },
+
+    establo() {
+      const { lz, P } = lienzo(50, 40);
+      P(4, 16, 42, 23, '#8a603c'); P(4, 16, 42, 2, '#a8784e');
+      for (let x = 6; x < 44; x += 6) P(x, 16, 1, 23, '#6b4a2f');
+      // Puerta doble abierta + heno
+      P(14, 24, 14, 15, '#3a2618');
+      P(15, 34, 6, 5, '#d9b850'); P(17, 33, 3, 2, '#f0d270');
+      P(32, 26, 8, 6, '#2e2016'); P(33, 29, 6, 3, '#d9b850');
+      for (let r = 0; r < 14; r++) P(2 + r, 2 + r, 46 - r * 2, 1, r % 3 ? '#6b4a2f' : '#523620');
+      return contorneado(lz, 25, 39);
     },
 
     fuente() {
@@ -417,6 +527,102 @@ const Decorados = (() => {
       P(18, 0, 2, 6, '#6b4a2f'); P(20, 0, 5, 3, '#c9553f');
       for (let x = 4; x < 34; x += 6) P(x, 23, 3, 1, '#8a6a40');
       return contorneado(lz, 19, 25);
+    },
+
+    casaAdobe(v) {
+      const tonos = [
+        ['#d9b584', '#edd0a4', '#b89262', '#8a5a3a'],
+        ['#cfa274', '#e3bc90', '#ad8154', '#3f8f7a'],
+        ['#d6be92', '#ead5ae', '#b39b70', '#b8463c'],
+      ][v % 3];
+      const { lz, P } = lienzo(48, 38);
+      // Cuerpo de adobe
+      P(5, 14, 38, 23, tonos[0]); P(5, 14, 38, 2, tonos[1]); P(38, 14, 5, 23, tonos[2]);
+      // Pretil y vigas de madera sobresaliendo
+      P(4, 11, 40, 3, tonos[2]); P(4, 10, 40, 1, tonos[1]);
+      for (const x of [9, 17, 25, 33]) P(x, 14, 2, 2, '#6b4a2f');
+      // Puerta sombreada y ventana con celosía
+      P(19, 24, 9, 13, '#3a2418'); P(20, 23, 7, 1, '#3a2418'); P(19, 24, 9, 2, '#5a3a22');
+      P(9, 21, 6, 5, '#2a221c'); P(10, 22, 4, 3, '#6b4a2f'); P(11, 22, 1, 3, '#2a221c');
+      // Toldo de tela junto a la puerta
+      P(29, 22, 8, 3, tonos[3]); P(29, 25, 8, 1, '#f2e6d0');
+      // Tinaja junto a la entrada
+      P(14, 33, 4, 4, '#a85a3a'); P(15, 32, 2, 1, '#c87a52');
+      return contorneado(lz, 24, 37);
+    },
+
+    tiendaJefa() {
+      const { lz, P } = lienzo(64, 46);
+      // Gran jaima de mando con franjas carmesí y oro
+      for (let r = 0; r < 24; r++) {
+        const w = 14 + r * 2;
+        P(32 - w / 2, 8 + r, w, 1, r % 5 === 0 ? '#a83c32' : '#d9b47a');
+        P(32 - w / 2, 8 + r, Math.floor(w / 4), 1, '#e8ca96');
+        P(32 + w / 4, 8 + r, Math.floor(w / 4), 1, '#b8905a');
+      }
+      // Faldón inferior
+      P(4, 32, 56, 13, '#c89e64'); P(4, 32, 56, 2, '#a83c32'); P(52, 32, 8, 13, '#a07846');
+      // Entrada amplia con cortinas recogidas
+      P(24, 30, 16, 15, '#2a1a14'); P(24, 30, 3, 15, '#a83c32'); P(37, 30, 3, 15, '#a83c32');
+      P(27, 30, 10, 2, '#e6c160');
+      // Mástil y estandarte del Oasis
+      P(31, 0, 2, 9, '#5a3a22'); P(33, 1, 9, 5, '#b8463c'); P(35, 2, 5, 3, '#e6c160');
+      P(14, 3, 2, 12, '#5a3a22'); P(48, 3, 2, 12, '#5a3a22');
+      return contorneado(lz, 32, 45);
+    },
+
+    cuartelOasis() {
+      const { lz, P } = lienzo(50, 42);
+      P(4, 14, 42, 27, '#c49664'); P(4, 14, 42, 2, '#dbb280'); P(40, 14, 6, 27, '#9e7448');
+      // Almenas de adobe
+      for (let x = 4; x < 46; x += 7) P(x, 10, 4, 4, '#c49664');
+      // Portón y aspilleras
+      P(19, 25, 12, 16, '#4a3120'); P(19, 25, 12, 2, '#6b4a2f'); P(24, 25, 2, 16, '#3a2418');
+      P(10, 21, 2, 6, '#2a221c'); P(38, 21, 2, 6, '#2a221c');
+      // Lanzas apoyadas y estandarte
+      P(15, 24, 1, 17, '#6b4a2f'); P(15, 22, 1, 2, '#cfd6df');
+      P(34, 24, 1, 17, '#6b4a2f'); P(34, 22, 1, 2, '#cfd6df');
+      P(24, 2, 2, 9, '#5a3a22'); P(26, 2, 7, 4, '#c9553f');
+      return contorneado(lz, 25, 41);
+    },
+
+    almacenAgua() {
+      const { lz, g, P } = lienzo(48, 40);
+      // Cúpula blanca/arena fresca para guardar agua
+      Util.elipsePixel(g, 24, 16, 17, 11, '#e8dcc4');
+      Util.elipsePixel(g, 20, 14, 10, 6, '#f4ecda');
+      P(6, 18, 36, 21, '#d8c8a8'); P(6, 18, 36, 2, '#ebe0c8'); P(36, 18, 6, 21, '#b6a484');
+      P(19, 26, 10, 13, '#3a4a5a'); P(19, 26, 10, 2, '#5a7a8a');
+      // Tinajas grandes azules/barro fuera
+      P(9, 32, 6, 7, '#367d9c'); P(10, 31, 4, 1, '#5aaabb');
+      P(33, 33, 5, 6, '#a85a3a'); P(34, 32, 3, 1, '#c87a52');
+      return contorneado(lz, 24, 39);
+    },
+
+    camello(v) {
+      const pel = v % 2 === 0 ? ['#c89a56', '#a87c3e', '#e2bc80'] : ['#b68246', '#926430', '#d4a268'];
+      const { lz, P } = lienzo(28, 22);
+      // Patas largas
+      P(7, 13, 2, 8, pel[1]); P(11, 13, 2, 8, pel[0]); P(17, 13, 2, 8, pel[1]); P(20, 13, 2, 8, pel[0]);
+      // Cuerpo y joroba
+      P(6, 8, 16, 6, pel[0]); P(9, 4, 8, 5, pel[0]); P(10, 4, 5, 2, pel[2]);
+      // Cuello y cabeza
+      P(21, 5, 3, 7, pel[0]); P(23, 3, 4, 3, pel[0]); P(26, 4, 1, 1, '#1a1520');
+      // Cola
+      P(4, 9, 2, 4, pel[1]);
+      // Manta/carga de caravana
+      if (v % 2 === 0) { P(9, 6, 8, 4, '#b8463c'); P(10, 7, 6, 2, '#e6c160'); }
+      else { P(9, 6, 8, 4, '#3f8f7a'); P(11, 7, 4, 2, '#d9b584'); }
+      return contorneado(lz, 14, 21);
+    },
+
+    atalaya() {
+      const { lz, P } = lienzo(22, 34);
+      P(4, 10, 14, 23, '#c49664'); P(4, 10, 14, 2, '#dbb280'); P(14, 10, 4, 23, '#9e7448');
+      for (const x of [4, 10, 15]) P(x, 6, 3, 4, '#c49664');
+      P(8, 22, 6, 11, '#3a2418'); P(9, 14, 4, 4, '#2a221c');
+      P(10, 0, 1, 7, '#5a3a22'); P(11, 1, 6, 3, '#c9553f');
+      return contorneado(lz, 11, 33);
     },
 
     pozo() {
@@ -486,6 +692,62 @@ const Decorados = (() => {
       for (let y = 14; y < 44; y += 6) { P(2, y, 9, 1, O); P(41, y + 3, 9, 1, O); }
       P(4, 20, 3, 6, '#4f6a3a'); P(44, 30, 3, 5, '#4f6a3a'); P(12, 3, 6, 2, '#5f7a46');
       return contorneado(lz, 26, 45);
+    },
+
+    cabanaMontana(v) {
+      const madera = v % 2 === 0 ? ['#7a5230', '#94683e', '#4a3120'] : ['#68482c', '#825c3a', '#3e2918'];
+      const { lz, P } = lienzo(46, 40);
+      for (let y = 18; y < 39; y += 4) { P(5, y, 36, 3, madera[0]); P(5, y, 36, 1, madera[1]); P(5, y + 3, 36, 1, madera[2]); }
+      P(19, 27, 8, 12, '#3a2418'); P(20, 28, 6, 11, '#5a3a22');
+      P(9, 25, 6, 5, '#2a3440'); P(10, 26, 2, 2, '#f2c060');
+      for (let r = 0; r < 16; r++) {
+        const w = 12 + r * 2;
+        P(23 - w / 2 - 1, 2 + r, w + 2, 1, '#4a3a30');
+        P(23 - w / 2, 2 + r, w, 1, r < 6 || r % 4 === 0 ? '#eef4f8' : madera[0]);
+      }
+      P(31, 0, 5, 8, '#5a5a5a'); P(31, 0, 5, 2, '#f2f6fa');
+      return contorneado(lz, 23, 39);
+    },
+
+    santuario() {
+      const { lz, g, P } = lienzo(52, 48);
+      Util.elipsePixel(g, 26, 18, 16, 11, '#6e7684');
+      Util.elipsePixel(g, 23, 15, 10, 6, '#9aa2ae');
+      P(7, 20, 38, 27, '#7c838e'); P(7, 20, 38, 2, '#a0a7b0'); P(39, 20, 6, 27, '#5a616b');
+      P(20, 30, 12, 17, '#1a2230'); P(21, 29, 10, 1, '#1a2230');
+      P(12, 26, 4, 8, '#3f4856'); P(36, 26, 4, 8, '#3f4856');
+      P(24, 4, 4, 4, '#ffd27a'); P(25, 2, 2, 2, '#fff6c0');
+      Util.elipsePixel(g, 26, 12, 12, 3, '#eef4f8');
+      return contorneado(lz, 26, 47);
+    },
+
+    tiendaNegra() {
+      const { lz, P } = lienzo(36, 26);
+      for (let r = 0; r < 18; r++) {
+        const w = 8 + r * 1.5;
+        P(18 - w / 2, 5 + r, w, 1, r % 4 === 0 ? '#2b2533' : '#3e3548');
+      }
+      P(13, 14, 10, 11, '#1a1520'); P(14, 15, 8, 10, '#241e2c');
+      P(6, 19, 5, 5, '#7a5230'); P(25, 20, 5, 4, '#5a4a3a');
+      P(17, 1, 2, 5, '#4a3120'); P(19, 1, 5, 3, '#8b6fd6');
+      return contorneado(lz, 18, 25);
+    },
+
+    entradaTunel() {
+      const { lz, g, P } = lienzo(36, 26);
+      Util.elipsePixel(g, 18, 17, 16, 9, '#55524c');
+      Util.elipsePixel(g, 18, 14, 13, 7, '#6b6860');
+      Util.elipsePixel(g, 18, 19, 8, 6, '#141218');
+      P(9, 15, 2, 10, '#4e3c2c'); P(25, 15, 2, 10, '#4e3c2c'); P(9, 13, 18, 2, '#6b4a2f');
+      return contorneado(lz, 18, 25);
+    },
+
+    barricada() {
+      const { lz, P } = lienzo(32, 20);
+      P(2, 11, 28, 4, '#6b4a2f'); P(2, 11, 28, 1, '#8a6442');
+      P(4, 6, 4, 13, '#5a3a22'); P(14, 5, 4, 14, '#5a3a22'); P(24, 7, 4, 12, '#5a3a22');
+      P(8, 15, 6, 4, '#6b6860'); P(18, 14, 5, 5, '#827e75');
+      return contorneado(lz, 16, 19);
     },
   };
 

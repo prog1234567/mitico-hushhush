@@ -41,6 +41,9 @@ const Inventario = (() => {
     }
     p.objetosSuelo = limpiar(p.objetosSuelo);
     if (!Number.isFinite(p.contadorSuelo)) p.contadorSuelo = 1000;
+    if (!esObjeto(p.mercado)) p.mercado = {};
+    if (!esObjeto(p.mercado.vendidos)) p.mercado.vendidos = {};
+    if (esObjeto(p.mundo) && !Number.isFinite(p.mundo.tensionGuerra)) p.mundo.tensionGuerra = 0.15;
 
     const P = DatosObjetos.POSESIONES;
     for (const id of Mente.IDS) {
@@ -69,6 +72,10 @@ const Inventario = (() => {
     const inst = typeof obj === 'string' ? crear(obj) : obj;
     if (!inst || !libre()) return false;
     lista().push(inst);
+    const d = def(inst.id);
+    if (d && d.conocimiento && typeof Conocimiento !== 'undefined') {
+      Conocimiento.descubrir(d.conocimiento, d.nombre);
+    }
     return true;
   }
 
@@ -212,26 +219,69 @@ const Inventario = (() => {
     return !!Agendas.rutinaDe(id).comercia || !!DatosObjetos.TIENDAS[id] || st.opinion >= C().opinionParaTratar;
   }
 
-  /** Lo que ofrece hoy: su género y lo que lleva. */
+  function tensionGuerra() {
+    const p = partida();
+    return p && p.mundo && Number.isFinite(p.mundo.tensionGuerra) ? Util.limitar(p.mundo.tensionGuerra, 0, 1) : 0.15;
+  }
+
+  function sumarTensionGuerra(n) {
+    const p = partida();
+    if (!p || !p.mundo) return 0;
+    p.mundo.tensionGuerra = Util.limitar((p.mundo.tensionGuerra || 0) + n, 0, 1);
+    return p.mundo.tensionGuerra;
+  }
+
+  /** Lo que ofrece hoy: su género, objetos raros rotatorios y ambulante. */
   function ofrece(id) {
     const st = Mente.estado(id), p = partida();
     if (st.marcas.reposicion !== p.dia) {
       st.marcas.reposicion = p.dia;
       for (const obj of catalogo(id)) if (!st.inventario.some((i) => i.id === obj)) st.inventario.push(crear(obj));
+      // Objetos raros que rotan cada pocos días
+      const M = ConfigMundo.mercado;
+      const raros = DatosObjetos.TIENDAS_RAROS[id] || DatosObjetos.TIENDAS_RAROS[Mente.definicion(id).rutina];
+      if (raros && raros.length) {
+        const ciclo = Math.floor((p.dia - 1) / M.diasRotacionRaros);
+        const rng = Util.crearRNG(((p.semilla >>> 0) ^ Estado.hashTexto(`raros:${id}:${ciclo}`)) >>> 0);
+        const elegido = raros[Math.floor(rng() * raros.length)];
+        if (elegido && !st.inventario.some((i) => i.id === elegido)) st.inventario.push(crear(elegido));
+      }
+      // Vendedor ambulante cada pocos días en el mercado
+      if ((id === 'bartolo' || id === 'anselmo') && p.dia % M.diasVendedorAmbulante === 0) {
+        const amb = DatosObjetos.TIENDAS_RAROS.ambulante || [];
+        if (amb.length) {
+          const rng = Util.crearRNG(((p.semilla >>> 0) ^ Estado.hashTexto(`amb:${p.dia}`)) >>> 0);
+          const esp = amb[Math.floor(rng() * amb.length)];
+          if (esp && !st.inventario.some((i) => i.id === esp)) st.inventario.push(crear(esp));
+        }
+      }
     }
     return st.inventario;
   }
 
-  /** Precio según opinión, zona, reputación y situación. @param {boolean} compras tú */
+  /** Precio según opinión, zona, reputación, oferta/demanda y tensión de guerra. @param {boolean} compras tú */
   function precio(id, inst, compras) {
-    const c = C(), st = Mente.estado(id), d = def(inst.id);
+    const c = C(), st = Mente.estado(id), d = def(inst.id), p = partida();
     let m = 1 - st.opinion * c.precioPorOpinion;
     const crit = ConfigMundo.zonas[st.ubicacion.zona] || {};
     if (compras) m *= crit.precio || 1;
     m *= c.precioReputacion[Justicia.estadoReputacion(st.ubicacion.zona)] || 1;
-    if (partida().momento === 'noche') m *= c.precioNoche;
+    if (typeof Guerra !== 'undefined') {
+      const bando = Guerra.bandoDePersonaje(id) || Guerra.bandoDeZona(st.ubicacion.zona);
+      if (bando) m *= 1 - Guerra.reputacionBando(bando) * ConfigMundo.guerra.precioPorReputacionBando;
+    }
+    if (typeof Banda !== 'undefined') m *= Banda.factorPrecio(id);
+    if (p.momento === 'noche') m *= c.precioNoche;
     if (st.vida.necesidades.recursos >= 60) m *= 1.15;
-    m = Util.limitar(m, 0.5, 2.5);
+    // Tensión de guerra: suben armas y medicinas
+    if (tiene(inst, 'arma') || tiene(inst, 'medicina')) {
+      m *= 1 + tensionGuerra() * ConfigMundo.mercado.tensionGuerraArmas;
+    }
+    // Oferta/demanda: si ya se ha vendido mucho de este objeto, baja su precio de venta
+    const vendidos = (p.mercado && p.mercado.vendidos && p.mercado.vendidos[inst.id]) || 0;
+    if (!compras && vendidos > 0) m *= 1 + vendidos * ConfigMundo.mercado.factorOfertaVenta;
+    if (compras && (d.rareza === 'raro' || d.rareza === 'unico')) m *= 1.1;
+    m = Util.limitar(m, 0.5, 2.8);
     const desgaste = d.usos ? Math.max(0.3, inst.usos / d.usos) : 1;
     return compras
       ? Math.max(1, Math.round(d.precio * desgaste * m))
@@ -247,21 +297,44 @@ const Inventario = (() => {
     dar(inst);
     sumarMonedas(-n);
     Mente.estado(id).vida.monedas += n;
+    Estado.sumarHuella('comercios', 1);
     return `Compras ${conArticulo(inst.id)} por ${n} monedas.`;
   }
 
   function vender(id, inst) {
-    const st = Mente.estado(id);
+    const st = Mente.estado(id), p = partida();
+    // Los vendedores del pueblo pueden reconocer un objeto robado a otro vecino
+    if (inst.robadoA && inst.robadoA !== id && st.ubicacion.zona === 'pueblo') {
+      const dueno = Mente.definicion(inst.robadoA);
+      if (dueno && dueno.zona === 'pueblo') {
+        const prob = ConfigMundo.mercado.probReconocerRobado * (0.5 + st.personalidad.curiosidad * 0.5);
+        if (Estado.aleatorio() < prob) {
+          Justicia.reconocerRobado(inst.robadoA, inst);
+          Mente.ajustarEmocion(id, 'confianza', -15);
+          return `${Mente.nombre(id)} examina ${conArticulo(inst.id)} y frunce el ceño: «Esto es de ${dueno.nombre}. No compro género robado».`;
+        }
+      }
+    }
     const n = precio(id, inst, false);
     if (st.vida.monedas < n) return `${Mente.nombre(id)} no tiene tantas monedas.`;
     quitar(inst);
-    // Comprar algo robado a su dueño tiene premio: lo reconoce
+    // Vender algo robado a su dueño tiene premio: lo reconoce
     if (inst.robadoA === id) Justicia.reconocerRobado(id, inst);
+    if (p.mercado && p.mercado.vendidos) p.mercado.vendidos[inst.id] = (p.mercado.vendidos[inst.id] || 0) + 1;
     st.inventario.push(inst);
     st.vida.monedas -= n;
     sumarMonedas(n);
+    Estado.sumarHuella('comercios', 1);
     return `Vendes ${conArticulo(inst.id)} por ${n} monedas.`;
   }
+
+  Estado.alPasarMomento(() => {
+    const p = partida();
+    if (!p || p.momento !== 'manana' || !p.mercado || !p.mercado.vendidos) return;
+    for (const k of Object.keys(p.mercado.vendidos)) {
+      if (--p.mercado.vendidos[k] <= 0) delete p.mercado.vendidos[k];
+    }
+  });
 
   function regalar(id, inst) {
     if (!quitar(inst)) return null;
@@ -308,7 +381,7 @@ const Inventario = (() => {
     usar, puedeUsar, combinaciones, combinar,
     soltar, tirar, recoger, sueloEn, entidades,
     de, lleva, traspasar,
-    comercia, ofrece, precio, comprar, vender, regalar,
+    comercia, ofrece, precio, comprar, vender, regalar, tensionGuerra, sumarTensionGuerra,
     heredero, heredar,
   };
 })();

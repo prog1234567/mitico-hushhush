@@ -26,6 +26,8 @@ const Dialogo = (() => {
   let escritura = null;     // { elem, texto, alTerminar, id }
   let transicion = null;    // { resolver, temporizador, saliendo }
   let resolverFinal = null;
+  let cronicaActual = null;
+  let capituloActual = 0;
 
   function el(etiqueta, clase, texto) {
     const n = document.createElement(etiqueta);
@@ -38,32 +40,44 @@ const Dialogo = (() => {
     $('dialogo-texto').addEventListener('click', terminarEscritura);
     $('dialogo').addEventListener('click', (e) => { if (e.target === $('dialogo')) terminarEscritura(); });
     $('transicion').addEventListener('click', saltarTransicion);
-    $('btn-final-salir').addEventListener('click', () => {
-      $('pantalla-final').classList.add('oculta');
-      const r = resolverFinal;
-      resolverFinal = null;
-      if (r) r(true);
-    });
+    if ($('final-texto')) $('final-texto').addEventListener('click', terminarEscritura);
+    if ($('btn-final-anterior')) $('btn-final-anterior').addEventListener('click', () => cambiarCapituloFinal(capituloActual - 1));
+    if ($('btn-final-siguiente')) $('btn-final-siguiente').addEventListener('click', () => cambiarCapituloFinal(capituloActual + 1));
+    if ($('btn-final-releer')) $('btn-final-releer').addEventListener('click', () => cambiarCapituloFinal(0));
+    if ($('btn-final-nueva')) $('btn-final-nueva').addEventListener('click', () => cerrarFinal('nueva'));
+    $('btn-final-salir').addEventListener('click', () => cerrarFinal('salir'));
     window.addEventListener('keydown', alPulsarTecla);
+  }
+
+  function cerrarFinal(accion) {
+    cancelarEscritura();
+    $('pantalla-final').classList.add('oculta');
+    cronicaActual = null;
+    const r = resolverFinal;
+    resolverFinal = null;
+    if (r) r({ accion });
   }
 
   /* =================================================================
    * EFECTO DE ESCRITURA
    * ================================================================= */
-  function escribir(texto, alTerminar) {
+  function escribirEn(elem, texto, alTerminar, velocidad = LETRAS_POR_SEGUNDO) {
     cancelarEscritura();
-    const elem = $('dialogo-texto');
     elem.textContent = '';
     let inicio = null;
     escritura = { elem, texto, alTerminar, id: 0 };
     const paso = (ahora) => {
       if (inicio === null) inicio = ahora;
-      const n = Math.min(texto.length, Math.floor(((ahora - inicio) / 1000) * LETRAS_POR_SEGUNDO));
+      const n = Math.min(texto.length, Math.floor(((ahora - inicio) / 1000) * velocidad));
       elem.textContent = texto.slice(0, n);
       if (n >= texto.length) { terminarEscritura(); return; }
       escritura.id = requestAnimationFrame(paso);
     };
     escritura.id = requestAnimationFrame(paso);
+  }
+
+  function escribir(texto, alTerminar) {
+    escribirEn($('dialogo-texto'), texto, alTerminar, LETRAS_POR_SEGUNDO);
   }
 
   /** Muestra el texto completo de golpe. Devuelve true si estaba escribiendo. */
@@ -265,37 +279,56 @@ const Dialogo = (() => {
   }
 
   /* =================================================================
-   * PANTALLA FINAL (provisional: muestra el estado)
+   * CRÓNICA FINAL POR CAPÍTULOS (fase 7)
    * ================================================================= */
-  function mostrarFinal(r) {
-    const cont = $('final-contenido');
-    cont.innerHTML = '';
-    cont.appendChild(el('p', 'final-quien', `${r.nombre}, ${r.especie.toLowerCase()} · ${r.dia} de ${r.diasTotales} días`));
-    cont.appendChild(el('p', 'final-rol',
-      `Tu origen: ${r.rol}` + (r.rolRevelado ? '' : ' (nunca llegaste a descubrirlo)')));
+  function pintarEstadisticasFinal(stats) {
+    const est = $('final-estadisticas');
+    if (!est) return;
+    est.innerHTML = '';
+    est.appendChild(el('h3', 'final-seccion', 'Estadísticas de tu huella'));
+    const dl = el('dl', 'final-lista');
+    for (const f of stats || []) {
+      dl.appendChild(el('dt', '', f.nombre));
+      dl.appendChild(el('dd', '', String(f.valor)));
+    }
+    est.appendChild(dl);
+  }
 
-    const seccion = (titulo, filas) => {
-      cont.appendChild(el('h3', 'final-seccion', titulo));
-      const dl = el('dl', 'final-lista');
-      if (!filas.length) dl.appendChild(el('dd', 'final-vacio', '—'));
-      for (const f of filas) {
-        dl.appendChild(el('dt', '', f.nombre));
-        dl.appendChild(el('dd', '', String(f.valor)));
-      }
-      cont.appendChild(dl);
-    };
-    seccion('Estadísticas', r.stats);
-    seccion('Habitantes', r.habitantes || []);
-    seccion('El bosque', r.mundo || []);
-    seccion('Relaciones', r.relaciones);
-    seccion('Marcas (flags)', r.flags);
-    seccion('Otros datos', [
-      { nombre: 'Eventos vividos', valor: r.eventosVividos },
-      { nombre: 'Semilla de la partida', valor: r.semilla },
-    ]);
+  function cambiarCapituloFinal(idx) {
+    if (!cronicaActual || !cronicaActual.capitulos.length) return;
+    const caps = cronicaActual.capitulos;
+    capituloActual = Math.max(0, Math.min(caps.length - 1, idx));
+    const cap = caps[capituloActual];
+    const botones = $('final-capitulos').querySelectorAll('button');
+    botones.forEach((b, i) => b.classList.toggle('activa', i === capituloActual));
+    if ($('btn-final-anterior')) $('btn-final-anterior').disabled = capituloActual <= 0;
+    if ($('btn-final-siguiente')) $('btn-final-siguiente').disabled = capituloActual >= caps.length - 1;
+    const esUltimo = cap.id === 'tu';
+    const est = $('final-estadisticas');
+    if (est) est.classList.toggle('oculta', !esUltimo);
+    const vel = (typeof ConfigMundo !== 'undefined' && ConfigMundo.finales && ConfigMundo.finales.velocidadEscritura) || 95;
+    escribirEn($('final-texto'), cap.texto, null, vel);
+  }
 
+  function mostrarFinal(cronica) {
+    cronicaActual = cronica;
+    capituloActual = 0;
+    $('final-titulo').textContent = cronica.nombreFinal || 'Crónica final';
+    $('final-subtitulo').textContent = `${cronica.nombreJugador}, ${cronica.especie.toLowerCase()} · ${cronica.tituloNombre} · Día ${cronica.dia} de ${cronica.diasTotales}`;
+
+    const nav = $('final-capitulos');
+    nav.innerHTML = '';
+    cronica.capitulos.forEach((c, i) => {
+      const b = el('button', 'final-capitulo-btn' + (i === 0 ? ' activa' : ''), c.titulo);
+      b.type = 'button';
+      b.addEventListener('click', () => cambiarCapituloFinal(i));
+      nav.appendChild(b);
+    });
+
+    pintarEstadisticasFinal(cronica.estadisticas);
     $('pantalla-final').classList.remove('oculta');
-    $('btn-final-salir').focus();
+    cambiarCapituloFinal(0);
+    $('btn-final-siguiente').focus();
     return new Promise((res) => { resolverFinal = res; });
   }
 
@@ -311,7 +344,14 @@ const Dialogo = (() => {
       saltarTransicion();
       return;
     }
-    if (!abierto) return;
+    if (!abierto) {
+      if (cronicaActual && confirmacion) {
+        e.preventDefault();
+        if (terminarEscritura()) return;
+        if (capituloActual < cronicaActual.capitulos.length - 1) cambiarCapituloFinal(capituloActual + 1);
+      }
+      return;
+    }
 
     if (confirmacion) {
       // Si hay un botón enfocado, el navegador ya lo pulsa: no duplicar
@@ -331,6 +371,7 @@ const Dialogo = (() => {
   function cerrarTodo() {
     cerrar(null);
     saltarTransicion(true);
+    cronicaActual = null;
     $('pantalla-final').classList.add('oculta');
     if (resolverFinal) { const r = resolverFinal; resolverFinal = null; r(null); }
   }

@@ -252,6 +252,7 @@ const Motor = (() => {
     const ev = variante(base, ctx);
     const op = ev.opciones[indice] || { texto: 'Seguir adelante', resultado: 'Decides no hacer nada y seguir tu camino.' };
     const ef = op.efectos || {};
+    const estabaHerido = !!Estado.partida.flags.herido;
     // efectosComunes: lo que pasa elijas lo que elijas (p. ej. el robo que acabas de sufrir)
     const cambios = Estado.aplicarEfectos(ev.efectosComunes, ctx);
     cambios.push(...Estado.aplicarEfectos(ef, ctx));
@@ -268,6 +269,16 @@ const Motor = (() => {
         if (rama.resultado) resultado = rama.resultado;
         if (rama.efectos && rama.efectos.tiempo) tiempo += rama.efectos.tiempo;
       }
+    }
+
+    if (ev.tipo === 'amenaza' && !estabaHerido && Estado.partida.flags.herido) {
+      resultado += '\n(Aviso: estás herido; cúrate en un hotel o con hierbas antes de otro peligro.)';
+    } else if (ev.tipo === 'amenaza' && estabaHerido && exito === false &&
+        Estado.aleatorio() < ConfigMundo.finales.probMuerteHeridoEnEvento && typeof Final !== 'undefined') {
+      Final.marcarTemprano('muerte', `Las heridas sufridas durante «${formatear(ev.titulo, ctx)}» fueron demasiado graves.`);
+      Estado.partida.terminada = true;
+      resultado += '\nTu cuerpo no resiste otra herida grave.';
+      cambios.push({ texto: 'Herida mortal', signo: -1, especial: true });
     }
 
     resultado = formatear(resultado, ctx);

@@ -188,6 +188,10 @@ const UI = (() => {
     $('btn-menu').addEventListener('click', () => alternarMenuPausa());
     $('btn-continuar').addEventListener('click', cerrarMenuPausa);
     $('btn-guardar').addEventListener('click', () => acciones.alGuardar && acciones.alGuardar());
+    if ($('btn-marcharse')) $('btn-marcharse').addEventListener('click', () => {
+      cerrarMenuPausa();
+      if (acciones.alMarcharse) acciones.alMarcharse();
+    });
     $('btn-salir').addEventListener('click', () => acciones.alGuardarYSalir && acciones.alGuardarYSalir());
     $('btn-descansar').addEventListener('click', () => {
       cerrarMenuPausa();
@@ -200,6 +204,7 @@ const UI = (() => {
     $('btn-cerrar-diario').addEventListener('click', cerrarDiario);
     $('pestana-diario').addEventListener('click', () => pestanaDiario('diario'));
     $('pestana-noticias').addEventListener('click', () => pestanaDiario('noticias'));
+    if ($('pestana-secretos')) $('pestana-secretos').addEventListener('click', () => pestanaDiario('secretos'));
     $('btn-stats').addEventListener('click', alternarPanelStats);
 
     // Confirmación
@@ -270,6 +275,12 @@ const UI = (() => {
     info.appendChild(el('span', 'tarjeta-nombre', p.nombre));
     const progreso = p.terminada ? 'Viaje terminado' : `Día ${p.dia || 1} / ${Perfiles.DIAS_TOTALES}`;
     info.appendChild(el('span', 'tarjeta-detalle', `${esp.nombre} · ${progreso}`));
+    const finales = Array.isArray(p.finales) ? p.finales : [];
+    if (finales.length) {
+      const ult = p.ultimoFinal || finales[finales.length - 1];
+      info.appendChild(el('span', 'tarjeta-finales',
+        `Finales: ${finales.length} · ${ult.tituloNombre} («${ult.nombreFinal}»)`));
+    }
     info.appendChild(el('span', 'tarjeta-fecha', 'Última vez: ' + formatearFecha(p.actualizado)));
 
     const borrar = el('button', 'tarjeta-borrar', '✕');
@@ -525,15 +536,44 @@ const UI = (() => {
     $('panel-diario').classList.add('oculta');
   }
 
-  /** Muestra una de las dos pestañas del diario: 'diario' o 'noticias'. */
+  /** Muestra una de las pestañas del diario: 'diario', 'noticias' o 'secretos'. */
   function pestanaDiario(cual) {
     const noticias = cual === 'noticias';
-    $('pestana-diario').classList.toggle('activa', !noticias);
+    const secretos = cual === 'secretos';
+    const diario = !noticias && !secretos;
+    $('pestana-diario').classList.toggle('activa', diario);
     $('pestana-noticias').classList.toggle('activa', noticias);
-    $('diario-lista').classList.toggle('oculta', noticias);
+    if ($('pestana-secretos')) $('pestana-secretos').classList.toggle('activa', secretos);
+    $('diario-lista').classList.toggle('oculta', !diario);
     $('noticias-lista').classList.toggle('oculta', !noticias);
-    const cont = $(noticias ? 'noticias-lista' : 'diario-lista');
-    cont.scrollTop = noticias ? 0 : cont.scrollHeight;
+    if ($('secretos-lista')) $('secretos-lista').classList.toggle('oculta', !secretos);
+    const cont = $(secretos ? 'secretos-lista' : noticias ? 'noticias-lista' : 'diario-lista');
+    if (cont) cont.scrollTop = diario ? cont.scrollHeight : 0;
+  }
+
+  function pintarSecretos() {
+    const cont = $('secretos-lista');
+    if (!cont) return;
+    cont.innerHTML = '';
+    if (typeof Conocimiento === 'undefined') return;
+    const lista = Conocimiento.listaDescubiertas();
+    $('pestana-secretos').textContent = `Secretos (${lista.length}/${DatosConocimiento.PIEZAS.length})`;
+    if (!lista.length) {
+      cont.appendChild(el('p', 'diario-vacio', 'Aún no has descubierto ningún secreto sobre el despertar del bosque. Habla con los sabios, explora las ruinas y escucha al claro.'));
+      return;
+    }
+    for (const s of lista) {
+      const item = el('div', 'diario-entrada entrada-historia');
+      const cab = el('div', 'diario-cabecera');
+      cab.append(el('span', 'diario-momento', `Día ${s.dia}`), el('span', 'diario-titulo', s.titulo));
+      item.appendChild(cab);
+      item.appendChild(el('p', 'diario-texto', s.texto));
+      const pie = s.contradiccionDescubierta
+        ? `Fuente: ${s.fuenteReal} · Contradice a otra pieza descubierta.`
+        : `Fuente: ${s.fuenteReal}`;
+      item.appendChild(el('p', 'diario-texto', pie));
+      cont.appendChild(item);
+    }
   }
 
   /**
@@ -571,6 +611,7 @@ const UI = (() => {
   function alternarDiario(historial, noticias = []) {
     if (diarioAbierto()) { cerrarDiario(); return; }
     const nuevas = pintarNoticias(noticias);
+    pintarSecretos();
     $('pestana-noticias').textContent = nuevas ? `Noticias del día (${nuevas})` : 'Noticias del día';
     const cont = $('diario-lista');
     cont.innerHTML = '';

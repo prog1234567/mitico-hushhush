@@ -131,6 +131,9 @@ const Encuentros = (() => {
    * encuentro (roles, recuerdo, cargo…) o null.
    */
   function prepararRoles(ev, a, b) {
+    if ((Mente.esNino(a) || Mente.esNino(b)) && (['violencia', 'crimen', 'romance', 'cargo'].includes(ev.categoria) || ev.soloAdultos)) {
+      return null;
+    }
     const c = ev.condiciones || {};
     const p = partida();
     if (c.momentos && !c.momentos.includes(p.momento)) return null;
@@ -340,6 +343,13 @@ const Encuentros = (() => {
     const vb = Mente.estado(enc.roles.b).vida;
     if (si.bMonedas != null && vb.monedas < si.bMonedas) return false;
     if (si.puedePagar && vb.monedas < Agendas.deuda(enc.roles.a, enc.roles.b)) return false;
+    // Ningún mini evento puede herir, encarcelar o matar a un niño
+    for (const k of ROLES) {
+      const id = enc.roles[k];
+      if (!id || !Mente.esNino(id)) continue;
+      const c = res.consecuencias && res.consecuencias[k];
+      if (c && (c.muerte || c.estado === 'herido' || c.estado === 'encarcelado')) return false;
+    }
     return true;
   }
 

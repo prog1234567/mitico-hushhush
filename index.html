@@ -228,9 +228,11 @@
         <div class="diario-pestanas" role="tablist">
           <button id="pestana-diario" class="diario-pestana activa" type="button" role="tab">Diario</button>
           <button id="pestana-noticias" class="diario-pestana" type="button" role="tab">Noticias del día</button>
+          <button id="pestana-secretos" class="diario-pestana" type="button" role="tab">Secretos del bosque</button>
         </div>
         <div id="diario-lista" class="diario-lista"></div>
         <div id="noticias-lista" class="diario-lista oculta"></div>
+        <div id="secretos-lista" class="diario-lista oculta"></div>
         <div class="acciones">
           <button id="btn-cerrar-diario" class="boton" type="button">Cerrar (J)</button>
         </div>
@@ -250,13 +252,21 @@
       </div>
     </div>
 
-    <!-- Final provisional -->
-    <div id="pantalla-final" class="modal oculta">
+    <!-- Crónica final (fase 7) -->
+    <div id="pantalla-final" class="modal oculta" role="dialog" aria-modal="true" aria-label="Crónica final">
       <div class="marco modal-caja final-caja">
-        <h2 class="seccion-titulo">Fin del viaje</h2>
-        <p class="final-aviso">Final provisional: los finales reales llegarán en otra fase.</p>
-        <div id="final-contenido" class="final-contenido"></div>
-        <div class="acciones">
+        <h2 id="final-titulo" class="seccion-titulo">Crónica final</h2>
+        <p id="final-subtitulo" class="final-subtitulo"></p>
+        <div id="final-capitulos" class="final-capitulos" role="tablist"></div>
+        <div class="final-contenido">
+          <p id="final-texto" class="final-texto"></p>
+          <div id="final-estadisticas" class="final-estadisticas oculta"></div>
+        </div>
+        <div class="acciones final-acciones">
+          <button id="btn-final-anterior" class="boton" type="button">◂ Anterior</button>
+          <button id="btn-final-siguiente" class="boton" type="button">Siguiente ▸</button>
+          <button id="btn-final-releer" class="boton" type="button">Ver de nuevo</button>
+          <button id="btn-final-nueva" class="boton" type="button">Nueva partida</button>
           <button id="btn-final-salir" class="boton boton-principal" type="button">Volver a perfiles</button>
         </div>
       </div>
@@ -273,6 +283,7 @@
           <button id="btn-menu-ayuda" class="boton" type="button">Cómo se juega (H)</button>
           <button id="btn-pistas" class="boton" type="button">Pistas: desactivadas</button>
           <button id="btn-guardar" class="boton" type="button">Guardar partida</button>
+          <button id="btn-marcharse" class="boton boton-peligro" type="button">Marcharse del valle</button>
           <button id="btn-salir" class="boton" type="button">Guardar y volver a perfiles</button>
         </div>
       </div>
@@ -348,6 +359,15 @@
   <script src="js/vida.js"></script>
   <script src="js/inventario.js"></script>
   <script src="js/justicia.js"></script>
+  <script src="js/hotel.js"></script>
+  <script src="js/datos-guerra.js"></script>
+  <script src="js/guerra.js"></script>
+  <script src="js/datos-conocimiento.js"></script>
+  <script src="js/conocimiento.js"></script>
+  <script src="js/espiritu.js"></script>
+  <script src="js/banda.js"></script>
+  <script src="js/datos-final.js"></script>
+  <script src="js/final.js"></script>
   <script src="js/acciones.js"></script>
   <script src="js/panel-inventario.js"></script>
   <script src="js/habitantes.js"></script>

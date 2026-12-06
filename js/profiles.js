@@ -177,6 +177,8 @@ const Perfiles = (() => {
       creado: ahora,
       actualizado: ahora,
       dia: 1,
+      finales: [],
+      ultimoFinal: null,
     };
 
     const lista = leerLista();
@@ -217,6 +219,45 @@ const Perfiles = (() => {
     }
   }
 
+  /** Registra un final desbloqueado en el perfil (para rejuego y futuro salón). */
+  function registrarFinal(id, cronica) {
+    if (!cronica) return null;
+    const lista = leerLista();
+    const perfil = lista.find((p) => p.id === id);
+    if (!perfil) return null;
+    if (!Array.isArray(perfil.finales)) perfil.finales = [];
+    const entrada = {
+      clave: cronica.clave,
+      nombreFinal: cronica.nombreFinal,
+      tituloId: cronica.tituloId,
+      tituloNombre: cronica.tituloNombre,
+      causaFin: cronica.causaFin,
+      dia: cronica.dia,
+      fecha: cronica.fecha || Date.now(),
+      estadisticas: (cronica.estadisticas || []).slice(0, 6),
+    };
+    const idx = perfil.finales.findIndex((f) => f.clave === entrada.clave);
+    if (idx >= 0) perfil.finales[idx] = entrada;
+    else perfil.finales.push(entrada);
+    perfil.ultimoFinal = entrada;
+    perfil.terminada = true;
+    escribirLista(lista);
+    return entrada;
+  }
+
+  /** Reinicia la partida del perfil conservando su lista de finales desbloqueados. */
+  function reiniciarPartida(id) {
+    const lista = leerLista();
+    const perfil = lista.find((p) => p.id === id);
+    if (!perfil) return null;
+    perfil.dia = 1;
+    perfil.terminada = false;
+    perfil.actualizado = Date.now();
+    escribirLista(lista);
+    almacen.escribir(PREFIJO_PARTIDA + id, JSON.stringify(partidaNueva()));
+    return perfil;
+  }
+
   function obtenerEspecie(id) {
     return ESPECIES.find((e) => e.id === id) || ESPECIES[0];
   }
@@ -235,6 +276,8 @@ const Perfiles = (() => {
     borrar,
     cargarPartida,
     guardarPartida,
+    registrarFinal,
+    reiniciarPartida,
     obtenerEspecie,
   };
 })();

@@ -129,7 +129,7 @@ const Flujo = (() => {
   }
 
   /** Transición del día y posible evento de inicio de día. */
-  async function empezarDia(gen) {
+  async function empezarDia(gen, opciones = {}) {
     const p = Estado.partida;
     Estado.registrar({ tipo: 'dia', titulo: `Amanece el día ${p.dia}` });
     Mente.alEmpezarDia();   // rumores sobre ti que ya conoce medio bosque → diario
@@ -144,7 +144,8 @@ const Flujo = (() => {
     if (nuevas) Avisos.mostrar(`Noticias del día: ${nuevas} ${nuevas === 1 ? 'novedad' : 'novedades'} en tu diario`);
 
     // Lo que pase al amanecer ocurre donde está el jugador (para los testigos)
-    const ctx = { origen: 'dia', zona: null, x: Jugador.x, y: Jugador.y, probabilidad: Motor.probabilidadInicioDia() };
+    const prob = Motor.probabilidadInicioDia() * (opciones.hotel ? ConfigMundo.hotel.factorEventoNoche : 1);
+    const ctx = { origen: 'dia', zona: null, x: Jugador.x, y: Jugador.y, probabilidad: prob };
     Viaje.actualizarHUD();
     const ev = Motor.sortearEvento(ctx);
     guardar(); // el generador aleatorio ha avanzado
@@ -179,6 +180,7 @@ const Flujo = (() => {
     guardar();
 
     await esperar(Dialogo.mostrarResultado(res), gen);
+    if (Estado.partida.terminada) { await mostrarFinal(gen); return; }
     await pasarTiempo(p.tiempoPendiente, gen);
   }
 
@@ -192,7 +194,7 @@ const Flujo = (() => {
   }
 
   /** Avanza el reloj; puede empezar un día nuevo o terminar la partida. */
-  async function pasarTiempo(n, gen) {
+  async function pasarTiempo(n, gen, opciones = {}) {
     const p = Estado.partida;
     const antes = p.momento;
     p.tiempoPendiente = 0;
@@ -205,7 +207,7 @@ const Flujo = (() => {
     if (r.terminada) { await mostrarFinal(gen); return; }
     await atenderJusticia(gen);
     if (p.terminada) return;
-    if (r.diasPasados > 0) { await empezarDia(gen); return; }
+    if (r.diasPasados > 0) { await empezarDia(gen, opciones); return; }
     if (p.momento !== antes) {
       if (p.momento === 'noche') Avisos.mostrar('Ha empezado la noche', 'noche');
       else Avisos.mostrar('El sol empieza a bajar: es por la tarde', 'dia');
@@ -259,6 +261,7 @@ const Flujo = (() => {
     guardar();
     await esperar(Dialogo.mostrarResultado(res), gen);
     Dialogo.cerrarVentana();
+    if (Estado.partida.terminada) { await mostrarFinal(gen); return; }
     if (res.alejarse) alejarse({ x: res.alejarse.x + 8, y: res.alejarse.y + 8 });
     if (res.carcel) await cumplirCondena(res.carcel, gen);
   }
@@ -296,6 +299,7 @@ const Flujo = (() => {
       guardar();
       await esperar(Dialogo.mostrarResultado(res), gen);
       Dialogo.cerrarVentana();
+      if (Estado.partida.terminada) { await mostrarFinal(gen); return true; }
       if (res.tiempo) await pasarTiempo(res.tiempo, gen);
       else await atenderJusticia(gen);
       return true;
@@ -332,6 +336,60 @@ const Flujo = (() => {
     }
   }
 
+  /** Submenú de banda / saberes especiales en conversación (fase 6C). */
+  async function menuBanda(id, gen) {
+    if (typeof Banda === 'undefined') return 'No hay tratos disponibles.';
+    let aviso = 'Tratos y saberes.';
+    for (;;) {
+      const ops = Banda.opcionesConversacion(id);
+      if (!ops.length) return aviso;
+      const opciones = ops.map((o, indice) => ({
+        indice, texto: o.texto, disponible: o.disponible, motivo: o.motivo, probabilidad: null,
+      }));
+      opciones.push({ indice: ops.length, texto: 'Volver', disponible: true, motivo: '', probabilidad: null });
+      const i = await esperar(Dialogo.mostrarEvento({
+        id: 'banda-' + id, titulo: Mente.nombre(id), tipoNombre: 'Trato', tipoColor: '#8b6fd6',
+        texto: `${aviso}\nTus monedas: ${Inventario.monedas()}`,
+        opciones,
+      }), gen);
+      const elegido = ops[i];
+      if (!elegido) return aviso;
+      const r = Banda.ejecutar(elegido.id, id);
+      aviso = r.texto;
+      actualizarVista();
+      guardar();
+      if (r.tiempo) {
+        Dialogo.cerrarVentana();
+        await pasarTiempo(r.tiempo, gen);
+        return null;
+      }
+    }
+  }
+
+  /** Submenú de guerra en conversación (fase 6B). */
+  async function menuGuerra(id, gen) {
+    if (typeof Guerra === 'undefined') return 'No hay asuntos de guerra.';
+    let aviso = 'Asuntos de la guerra entre el Pueblo y el Oasis.';
+    for (;;) {
+      const ops = Guerra.opcionesConversacion(id);
+      const opciones = ops.map((o, indice) => ({
+        indice, texto: o.texto, disponible: o.disponible, motivo: o.motivo, probabilidad: null,
+      }));
+      opciones.push({ indice: ops.length, texto: 'Volver', disponible: true, motivo: '', probabilidad: null });
+      const i = await esperar(Dialogo.mostrarEvento({
+        id: 'guerra-' + id, titulo: Mente.nombre(id), tipoNombre: 'Guerra', tipoColor: '#c9553f',
+        texto: `${aviso}\nFase actual: ${DatosGuerra.FASES[Guerra.fase()].nombre} (${Math.round(Guerra.tension() * 100)} %)`,
+        opciones,
+      }), gen);
+      const elegido = ops[i];
+      if (!elegido) return aviso;
+      const r = Guerra.ejecutarConversacion(elegido.id, id);
+      aviso = r.texto;
+      actualizarVista();
+      guardar();
+    }
+  }
+
   /** Al llegar a un objeto del suelo. */
   function recogerObjeto(n) {
     if (ocupado) return;
@@ -342,6 +400,37 @@ const Flujo = (() => {
   /** Al llegar a un punto de interés. */
   function visitarPunto(punto) {
     secuencia(async (gen) => {
+      if (punto.id === 'hotelPueblo' && typeof Hotel !== 'undefined') {
+        await Hotel.abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, gen);
+        return;
+      }
+      if (punto.id === 'espirituBosque' && typeof Espiritu !== 'undefined') {
+        await Espiritu.abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, gen);
+        return;
+      }
+      const sabotajes = typeof Guerra !== 'undefined' ? Guerra.sabotajesParaLugar(punto.id) : [];
+      if (sabotajes.length > 0) {
+        const opciones = [
+          { indice: 0, texto: `Explorar ${punto.nombre}`, disponible: true, motivo: '', probabilidad: null },
+          ...sabotajes.map((s, idx) => ({ indice: idx + 1, texto: s.nombre, disponible: true, motivo: '', probabilidad: null })),
+          { indice: sabotajes.length + 1, texto: 'Marcharse', disponible: true, motivo: '', probabilidad: null },
+        ];
+        const eleccion = await esperar(Dialogo.mostrarEvento({
+          id: 'poi-guerra-' + punto.id, titulo: punto.nombre, tipoNombre: 'Lugar', tipoColor: '#c9a545',
+          texto: `${punto.nombre}. Puedes recorrer el lugar o actuar en secreto sobre él.`, opciones,
+        }), gen);
+        if (eleccion === sabotajes.length + 1) { Dialogo.cerrarVentana(); return; }
+        if (eleccion >= 1 && sabotajes[eleccion - 1]) {
+          const res = Guerra.ejecutarSabotaje(sabotajes[eleccion - 1].id);
+          actualizarVista();
+          guardar();
+          await esperar(Dialogo.mostrarResultado(res), gen);
+          Dialogo.cerrarVentana();
+          if (res.tiempo) await pasarTiempo(res.tiempo, gen);
+          else await atenderJusticia(gen);
+          return;
+        }
+      }
       const p = Estado.partida;
       if (PuntosInteres.visitadoHoy(punto)) {
         UI.mostrarAviso('Ya has estado aquí hoy. Vuelve mañana.');
@@ -474,6 +563,19 @@ const Flujo = (() => {
           if (await menuAcciones(id, 'vivo', gen)) { Dialogo.cerrarVentana(); return; }
           continue;
         }
+        if (r.submenu === 'hotel' && typeof Hotel !== 'undefined') {
+          const msg = await Hotel.abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, gen, id);
+          if (msg === null) return;
+          texto = msg;
+          continue;
+        }
+        if (r.submenu === 'guerra') { texto = await menuGuerra(id, gen); continue; }
+        if (r.submenu === 'banda') {
+          const msg = await menuBanda(id, gen);
+          if (msg === null) return;
+          texto = msg;
+          continue;
+        }
         if (r.submenu) { texto = await menuObjetos(id, r.submenu, gen); continue; }
         p.tiempoPendiente = r.tiempo || 0;
         actualizarVista();
@@ -515,25 +617,66 @@ const Flujo = (() => {
   /** Dejar pasar un momento del día sin hacer nada. */
   function descansar() {
     secuencia(async (gen) => {
-      Estado.registrar({ tipo: 'sistema', titulo: 'Descansas un rato bajo los árboles' });
-      UI.mostrarAviso('Descansas un rato…');
-      await pasarTiempo(1, gen);
+      const enHotel = typeof Hotel !== 'undefined' && Hotel.tieneHabitacion() && Hotel.cercaDelHotel();
+      if (enHotel) {
+        Estado.aplicarEfectos({ flags: { herido: false } });
+        Estado.registrar({ tipo: 'sistema', titulo: 'Descansas en tu habitación del hotel' });
+        UI.mostrarAviso('Descansas en el hotel…');
+        await pasarTiempo(1, gen, { hotel: true });
+      } else {
+        Estado.registrar({ tipo: 'sistema', titulo: 'Descansas un rato bajo los árboles' });
+        UI.mostrarAviso('Descansas un rato…');
+        await pasarTiempo(1, gen);
+      }
+    });
+  }
+
+  /** Final temprano voluntario: marcharse del valle desde el menú. */
+  function marcharse() {
+    secuencia(async (gen) => {
+      const p = Estado.partida;
+      if (!p || p.terminada) return;
+      Final.marcarTemprano('marcha', 'Decidiste recoger tus cosas y marcharte del valle antes de que acabase el ciclo.');
+      p.terminada = true;
+      await mostrarFinal(gen);
     });
   }
 
   /**
-   * Final PROVISIONAL: enseña el estado (stats, flags…). Los finales
-   * reales vendrán en otra fase y sustituirán a esta función.
+   * Escena final (La Noche del Despertar) + Crónica final por capítulos
+   * y guardado del final en el perfil (fase 7).
    */
   async function mostrarFinal(gen) {
     const p = Estado.partida;
-    if (!p.terminada) {
-      p.terminada = true;
-      Estado.registrar({ tipo: 'sistema', titulo: 'Fin del viaje' });
+    if (!p.terminada) p.terminada = true;
+
+    const f = Final.datos();
+    if (f && !f.generado) {
+      if (Final.puedeElegirDespertar() && !f.decisionBosque && (!f.causaFin || f.causaFin === 'despertar')) {
+        const vista = Final.vistaDespertar();
+        const indice = await esperar(Dialogo.mostrarEvento(vista), gen);
+        const elegido = vista.opciones.find((o) => o.indice === indice) || vista.opciones[0];
+        const res = Final.aplicarDecisionBosque(elegido.id);
+        actualizarVista();
+        guardar();
+        await esperar(Dialogo.mostrarResultado(res), gen);
+        Dialogo.cerrarVentana();
+      } else if (!f.causaFin || (f.causaFin === 'despertar' && !f.decisionBosque)) {
+        Final.decisionAutonomaBosque();
+      }
     }
+
+    const cronica = Final.generarCronica();
+    Estado.registrar({ tipo: 'historia', titulo: `Final: ${cronica.nombreFinal}`, texto: `${cronica.tituloNombre}.` });
+    if (Estado.perfil) Perfiles.registrarFinal(Estado.perfil.id, cronica);
     guardar();
-    await esperar(Dialogo.mostrarFinal(Estado.resumen()), gen);
-    if (acciones.alTerminarPartida) acciones.alTerminarPartida();
+
+    const eleccion = await esperar(Dialogo.mostrarFinal(cronica), gen);
+    if (eleccion && eleccion.accion === 'nueva' && acciones.alReiniciarPerfil) {
+      acciones.alReiniciarPerfil();
+    } else if (acciones.alTerminarPartida) {
+      acciones.alTerminarPartida();
+    }
   }
 
   /* =================================================================
@@ -607,6 +750,35 @@ const Flujo = (() => {
         'Depuracion.rutas(100)                     → prueba N búsquedas de ruta al azar y mide su coste',
         'Depuracion.despertar(0.8)                 → fija cuánto ha despertado el bosque (null: el normal)',
         'Depuracion.mapa()                         → avisos del generador y datos del mapa',
+        '',
+        '— El Pueblo, familias, Hotel, Mercado y Niños (fase 6A) —',
+        'Depuracion.pueblo()                       → lista los vecinos del pueblo, familias, casas y postura de guerra',
+        'Depuracion.familia("bartolo")             → muestra una familia (por id o nombre, p. ej. "Tejón")',
+        'Depuracion.probarNino("nina", "herir")    → comprueba que las acciones violentas/criminales contra un niño se bloquean',
+        'Depuracion.hotel()                        → estado de tu habitación, precio, deuda y cofre',
+        'Depuracion.tension(0.8)                   → fija la tensión de guerra (0-1) para ver cómo suben armas y medicinas',
+        '',
+        '— Aldea del Oasis y Guerra (fase 6B) —',
+        'Depuracion.guerra()                       → estado de la guerra, fase, bajas y recursos de ambos bandos',
+        'Depuracion.faseGuerra("guerraAbierta")    → fuerza una fase: pazTensa, escaramuzas, guerraAbierta, desenlace',
+        'Depuracion.eventoGuerra("escaramuzaBosque") → fuerza un evento de guerra',
+        'Depuracion.reputacionBando("aldea", 40)   → consulta o fija la reputación con un bando (pueblo / aldea)',
+        'Depuracion.irAldea()                      → teletransporta al jugador a la Aldea del Oasis',
+        '',
+        '— Montaña, Ruinas, Bosque y Secretos (fase 6C) —',
+        'Depuracion.irMontana()                    → teletransporta al asentamiento de la Montaña Nevada',
+        'Depuracion.irRuinas()                     → teletransporta a las Ruinas (Mercado negro)',
+        'Depuracion.irBosque()                     → teletransporta al corazón del Bosque (Espíritu)',
+        'Depuracion.conocimiento()                 → lista los secretos del bosque descubiertos',
+        'Depuracion.descubrirConocimiento("vozBosque") → fuerza el descubrimiento de una pieza de conocimiento',
+        'Depuracion.banda(40)                      → consulta o fija la reputación con los Rotos',
+        'Depuracion.espiritu()                     → muestra el estado y emociones del Espíritu del Bosque',
+        '',
+        '— Finales y Crónica (fase 7) —',
+        'Depuracion.forzarFinal("pacto", true)     → fuerza un final (calmar, sellar, pacto, liberar, crecer, destruir, botin, muerte, ejecucion, destierro, marcha)',
+        'Depuracion.titulos()                      → muestra qué títulos cumplen sus condiciones ahora mismo',
+        'Depuracion.opcionesFinal()                → muestra todas las opciones de La Noche del Despertar y sus requisitos',
+        'Depuracion.simularFinales(20)             → simula N partidas completas de 30 días y resume los finales obtenidos',
       ].join('\n'));
     },
     estado() { console.log(JSON.parse(JSON.stringify(Estado.partida))); return Estado.partida; },
@@ -961,6 +1133,8 @@ const Flujo = (() => {
     },
     teletransportar(destino, y = null) {
       if (ocupado) return 'Cierra antes la ventana abierta';
+      const alias = { hotel: 'posada', aldea: 'pozoOasis', oasis: 'pozoOasis' };
+      if (typeof destino === 'string' && alias[destino]) destino = alias[destino];
       let x = null, yy = null;
       if (Number.isFinite(destino) && Number.isFinite(y)) { x = destino; yy = y; }
       else if (DatosVida.LUGARES[destino]) { x = DatosVida.LUGARES[destino].x; yy = DatosVida.LUGARES[destino].y; }
@@ -1025,6 +1199,202 @@ const Flujo = (() => {
       console.log(r);
       return r;
     },
+
+    /* ---------- Fase 6A: Pueblo, familias, niños, hotel y mercado ---------- */
+    pueblo() {
+      const t = DatosPersonajes.LISTA.filter((d) => d.zona === 'pueblo' && !d.figurante).map((d) => {
+        const st = Mente.estado(d.id);
+        return {
+          id: d.id, nombre: d.nombre, etapa: Mente.etapa(d.id), oficio: Vida.oficio(d.id),
+          familia: d.familia || '—', casa: d.casa || '—', posturaGuerra: d.posturaGuerra || 'neutral',
+          estado: st ? st.estado : '?', secreto: d.secreto || '—',
+        };
+      });
+      console.table(t);
+      return t;
+    },
+    familia(nombreOId) {
+      if (!nombreOId) return 'Indica un id (p. ej. "bartolo") o nombre de familia (p. ej. "Tejón").';
+      const q = String(nombreOId).toLowerCase();
+      const def = DatosPersonajes.porId(nombreOId);
+      const fam = def && def.familia ? def.familia
+        : (DatosPersonajes.LISTA.find((d) => d.familia && d.familia.toLowerCase().includes(q)) || {}).familia;
+      let miembros = fam ? DatosPersonajes.LISTA.filter((d) => d.familia === fam) : [];
+      if (!miembros.length && def) {
+        const rels = Object.entries(def.relaciones || {}).filter(([, r]) => r && r.vinculo === 'familia').map(([k]) => k);
+        miembros = [def, ...rels.map(DatosPersonajes.porId).filter(Boolean)];
+      }
+      if (!miembros.length) return `No se encontró ninguna familia para "${nombreOId}".`;
+      const t = miembros.map((d) => {
+        const st = Mente.estado(d.id);
+        return {
+          id: d.id, nombre: d.nombre, etapa: Mente.etapa(d.id), oficio: Vida.oficio(d.id),
+          casa: d.casa || '—', estado: st ? st.estado : '?', huerfano: !!(st && st.marcas.huerfano),
+          miedo: st ? Math.round(st.emociones.miedo) : 0, tristeza: st ? Math.round(st.emociones.tristeza) : 0,
+        };
+      });
+      console.log(`Familia: ${fam || def.nombre}`);
+      console.table(t);
+      return t;
+    },
+    probarNino(id = 'nina', accion = 'herir') {
+      const d = DatosPersonajes.porId(id);
+      if (!d) return `No existe "${id}"`;
+      if (!Mente.esNino(id)) return `${d.nombre} no está en etapa de niño (es ${Mente.etapa(id)}). Prueba con "nina", "pipo" o "zuri".`;
+      const a = DatosAcciones.ACCIONES[accion];
+      if (!a) return `Acción desconocida "${accion}". Prueba: herir, asesinar, envenenar, robarMonedas, robarObjeto.`;
+      const motivo = Acciones.motivo(accion, id);
+      const herirRes = Mente.herir(id, 2, { autor: 'jugador' });
+      const matarRes = Mente.matar(id, { autor: 'jugador' });
+      const res = {
+        nino: d.nombre, etapa: Mente.etapa(id), accion,
+        bloqueadaEnAcciones: !!motivo, motivo,
+        bloqueadaEnMenteHerir: herirRes === null,
+        bloqueadaEnMenteMatar: matarRes === null,
+      };
+      console.log(res);
+      return res;
+    },
+    hotel() {
+      if (typeof Hotel === 'undefined') return 'Hotel no cargado.';
+      const h = Hotel.datos();
+      const res = {
+        tieneHabitacion: Hotel.tieneHabitacion(),
+        alquiladaHastaDia: h.alquiladaHastaDia,
+        deuda: h.deuda,
+        precioHoy: Hotel.precio(),
+        cofre: h.cofre.map((i) => i.id),
+      };
+      console.log(res);
+      return res;
+    },
+    tension(valor = null) {
+      if (valor !== null) Inventario.sumarTensionGuerra(Number(valor) - Inventario.tensionGuerra());
+      const v = Inventario.tensionGuerra();
+      console.log(`Tensión de guerra actual: ${Math.round(v * 100)} %`);
+      return v;
+    },
+
+    /* ---------- Fase 6B: Aldea del Oasis y Guerra ---------- */
+    guerra() {
+      if (typeof Guerra === 'undefined') return 'Guerra no cargada.';
+      const v = Guerra.vista();
+      console.log(v);
+      console.table({ Pueblo: v.facciones.pueblo.recursos, Aldea: v.facciones.aldea.recursos });
+      return v;
+    },
+    faseGuerra(fase) {
+      if (typeof Guerra === 'undefined') return 'Guerra no cargada.';
+      if (!DatosGuerra.FASES[fase]) return `Fases válidas: ${Object.keys(DatosGuerra.FASES).join(', ')}`;
+      Guerra.fijarFase(fase);
+      actualizarVista();
+      guardar();
+      return Guerra.vista();
+    },
+    eventoGuerra(id = 'escaramuzaBosque') {
+      return Depuracion.evento(id);
+    },
+    reputacionBando(bando = null, valor = null) {
+      if (typeof Guerra === 'undefined') return 'Guerra no cargada.';
+      if (bando && valor !== null) {
+        Guerra.sumarReputacionBando(bando, Number(valor) - Guerra.reputacionBando(bando));
+        guardar();
+      }
+      const res = {
+        pueblo: `${Guerra.reputacionBando('pueblo')} (${Guerra.estadoReputacionBando('pueblo')})`,
+        aldea: `${Guerra.reputacionBando('aldea')} (${Guerra.estadoReputacionBando('aldea')})`,
+      };
+      console.table(res);
+      return res;
+    },
+    irAldea() {
+      return Depuracion.teletransportar('pozoOasis');
+    },
+
+    /* ---------- Fase 6C: Montaña, Ruinas, Bosque y Secretos ---------- */
+    irMontana() {
+      return Depuracion.teletransportar('refugio');
+    },
+    irRuinas() {
+      return Depuracion.teletransportar('mercadoNegro');
+    },
+    irBosque() {
+      return Depuracion.teletransportar('claro');
+    },
+    conocimiento() {
+      if (typeof Conocimiento === 'undefined') return 'Conocimiento no cargado.';
+      const lista = Conocimiento.listaDescubiertas();
+      console.table(lista.map((s) => ({ id: s.id, titulo: s.titulo, dia: s.dia, postura: s.postura, fuente: s.fuenteReal, contradiccion: s.contradiccionDescubierta })));
+      return `${lista.length} / ${DatosConocimiento.PIEZAS.length} piezas descubiertas.`;
+    },
+    descubrirConocimiento(id = 'origenDespertar') {
+      if (typeof Conocimiento === 'undefined') return 'Conocimiento no cargado.';
+      const ok = Conocimiento.descubrir(id, 'Depuración');
+      guardar();
+      return ok ? `Descubierta: ${id}` : `Ya estaba descubierta o no existe "${id}".`;
+    },
+    banda(valor = null) {
+      if (typeof Banda === 'undefined') return 'Banda no cargada.';
+      if (valor !== null) {
+        Banda.sumarReputacion(Number(valor) - Banda.reputacion());
+        guardar();
+      }
+      const v = Banda.vista();
+      console.log(v);
+      return v;
+    },
+    espiritu() {
+      if (typeof Espiritu === 'undefined') return 'Espíritu no cargado.';
+      const v = Espiritu.vista();
+      console.log(v);
+      return v;
+    },
+
+    /* ---------- Fase 7: Finales ---------- */
+    forzarFinal(decision = 'calmar', exito = true) {
+      if (ocupado) return 'Cierra antes la ventana abierta';
+      if (typeof Final === 'undefined') return 'Final no cargado.';
+      const f = Final.datos();
+      f.generado = null;
+      if (['muerte', 'ejecucion', 'destierro', 'marcha'].includes(decision)) {
+        Final.marcarTemprano(decision, `Final temprano forzado (${decision}).`);
+        Final.decisionAutonomaBosque();
+      } else {
+        f.causaFin = 'despertar';
+        f.estadoJugador = 'vivo';
+        Final.aplicarDecisionBosque(decision, exito);
+      }
+      Estado.partida.terminada = true;
+      guardar();
+      secuencia((gen) => mostrarFinal(gen));
+      return `Forzando final "${decision}"…`;
+    },
+    titulos() {
+      if (typeof Final === 'undefined') return 'Final no cargado.';
+      const t = Final.evaluarTitulos();
+      console.table(t);
+      return t;
+    },
+    opcionesFinal() {
+      if (typeof Final === 'undefined') return 'Final no cargado.';
+      const ctx = Final.contextoEvaluacion();
+      const t = DatosFinal.OPCIONES_BOSQUE.map((o) => {
+        const motivo = o.requisitos(ctx);
+        return {
+          id: o.id, oculta: !!o.oculta, disponible: !motivo,
+          motivo: motivo || '—',
+          probabilidad: !motivo ? Math.round(o.probabilidad(ctx) * 100) + ' %' : '—',
+        };
+      });
+      console.table(t);
+      return t;
+    },
+    simularFinales(n = 20) {
+      if (typeof Final === 'undefined') return 'Final no cargado.';
+      const res = Final.simularPartidas(n);
+      console.table(res);
+      return res;
+    },
   };
 
   return {
@@ -1034,6 +1404,7 @@ const Flujo = (() => {
     hablarCon,
     examinarRestos,
     descansar,
+    marcharse,
     viajar,
     recogerObjeto,
     justiciaPendiente,

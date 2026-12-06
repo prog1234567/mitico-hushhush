@@ -40,6 +40,7 @@ const DatosObjetos = (() => {
 
   const LISTA = [
     { id: 'cuchillo', nombre: 'cuchillo', genero: 'm', descripcion: 'Hoja corta y bien cuidada.', etiquetas: ['afilado', 'arma', 'herramienta'], precio: 7, usos: 10, rareza: 'comun' },
+    { id: 'lanza', nombre: 'lanza del desierto', genero: 'f', descripcion: 'Asta ligera con punta de bronce templado.', etiquetas: ['afilado', 'arma'], precio: 11, usos: 12, rareza: 'comun', calidad: 1.2 },
     { id: 'cuchilloOxidado', nombre: 'cuchillo oxidado', genero: 'm', descripcion: 'Corta mal y mancha las manos de naranja.', etiquetas: ['afilado', 'arma'], precio: 2, usos: 3, rareza: 'comun', calidad: 0.5 },
     { id: 'hacha', nombre: 'hacha de leñador', genero: 'f', descripcion: 'Pesa, pero parte lo que le pongan delante.', etiquetas: ['afilado', 'arma', 'pesado', 'herramienta'], precio: 10, usos: 12, rareza: 'comun', calidad: 1.2 },
     { id: 'garrote', nombre: 'garrote', genero: 'm', descripcion: 'Una rama gruesa de encina.', etiquetas: ['contundente', 'arma', 'pesado'], precio: 3, usos: 15, rareza: 'comun' },
@@ -63,6 +64,8 @@ const DatosObjetos = (() => {
     { id: 'anillo', nombre: 'anillo de plata', genero: 'm', descripcion: 'Tiene unas iniciales medio borradas.', etiquetas: ['valioso'], precio: 16, usos: null, rareza: 'raro' },
     { id: 'mapaViejo', nombre: 'mapa viejo', genero: 'm', descripcion: 'Dibujado por alguien que anduvo mucho.', etiquetas: ['mapa', 'carta'], precio: 8, usos: 1, rareza: 'raro' },
     { id: 'cartas', nombre: 'fajo de cartas', genero: 'm', descripcion: 'Letra apretada y nombres conocidos.', etiquetas: ['carta'], precio: 3, usos: null, rareza: 'raro' },
+    { id: 'pergaminoAntiguo', nombre: 'pergamino antiguo', genero: 'm', descripcion: 'Tinta vegetal sobre corteza seca: habla del rito del bosque.', etiquetas: ['carta', 'amuleto'], precio: 16, usos: null, rareza: 'unico', conocimiento: 'pergaminoSagrado' },
+    { id: 'salvoconducto', nombre: 'salvoconducto sellado', genero: 'm', descripcion: 'Un permiso con sello de cera casi indistinguible del real.', etiquetas: ['carta', 'disfraz'], precio: 11, usos: 3, rareza: 'raro' },
     { id: 'martillo', nombre: 'martillo', genero: 'm', descripcion: 'De carretero.', etiquetas: ['contundente', 'herramienta', 'arma'], precio: 5, usos: 12, rareza: 'comun' },
   ];
 
@@ -102,6 +105,49 @@ const DatosObjetos = (() => {
       eloy: { encima: ['pala', 'antorcha'], casa: ['martillo'] },
       ciro: { encima: ['ganzua', 'garfio'], casa: ['mascara', 'anillo'] },
       mirta: { encima: ['capaOscura', 'veneno'], casa: ['soborno', 'cartas'] },
+      // Fase 6A: nuevos vecinos del Pueblo
+      agata: { encima: ['pan'], casa: ['cartas', 'amuleto'] },
+      nina: { encima: [], casa: [] },
+      rufo: { encima: ['hacha', 'cuerda'], casa: ['pan'] },
+      pipo: { encima: [], casa: [] },
+      gaspar: { encima: ['cartas', 'soborno'], casa: ['anillo'] },
+      marta: { encima: ['martillo', 'cuchillo'], casa: ['hacha', 'candado'] },
+      zuri: { encima: [], casa: [] },
+      olmo: { encima: ['garrote'], casa: ['cuchillo', 'mapaViejo'] },
+      hortensia: { encima: ['vino', 'candado'], casa: ['soborno', 'queso'] },
+      lalo: { encima: ['vino'], casa: ['ganzua'] },
+      salvia: { encima: ['hierbas', 'hierbas'], casa: ['veneno', 'vino'] },
+      bruno: { encima: ['antorcha', 'pan'], casa: ['cartas', 'hierbas'] },
+      mateo: { encima: ['pan', 'queso'], casa: ['vino', 'candado'] },
+      // Fase 6B: habitantes de la Aldea del Oasis
+      sahira: { encima: ['lanza', 'cartas'], casa: ['soborno', 'anillo'] },
+      zahir: { encima: ['lanza', 'cuchillo'], casa: ['antorcha'] },
+      yamila: { encima: ['pan'], casa: ['hierbas', 'cuerda'] },
+      laila: { encima: ['hierbas', 'hierbas'], casa: ['veneno', 'vino'] },
+      omar: { encima: [], casa: [] },
+      idris: { encima: ['mapaViejo', 'soborno'], casa: ['anillo', 'vino'] },
+      tarek: { encima: ['martillo', 'cuchillo'], casa: ['lanza', 'candado'] },
+      hakim: { encima: ['cartas', 'amuleto'], casa: ['mapaViejo'] },
+      nadia: { encima: ['pan', 'hierbas'], casa: ['pala'] },
+      kamil: { encima: ['cuchillo', 'antorcha'], casa: ['cuerda'] },
+      // Fase 6C: Montaña, Bosque y Ruinas
+      basilio: { encima: ['hierbas'], casa: ['amuleto', 'queso'] },
+      valeria: { encima: ['lanza'], casa: ['pergaminoAntiguo', 'cartas'] },
+      toribio: { encima: ['hacha', 'vino'], casa: ['cuchillo', 'soborno'] },
+      matea: { encima: ['queso', 'cuerda'], casa: ['pan'] },
+      astrid: { encima: ['mapaViejo'], casa: ['cartas'] },
+      rodrigo: { encima: ['cuerda', 'antorcha'], casa: ['pala'] },
+      silvana: { encima: ['cuchillo', 'hierbas'], casa: ['mapaViejo'] },
+      morgana: { encima: ['amuleto'], casa: ['veneno', 'hierbas'] },
+      baldo: { encima: [], casa: ['queso'] },
+      reinaldo: { encima: ['cuchillo', 'soborno'], casa: ['capaOscura', 'anillo'] },
+      malcor: { encima: ['lanza', 'veneno'], casa: ['soborno', 'ganzua'] },
+      fabiola: { encima: ['salvoconducto', 'cartas'], casa: ['ganzua', 'mascara'] },
+      severo: { encima: ['hierbas', 'veneno'], casa: ['vino', 'hierbas'] },
+      pica: { encima: ['ganzua'], casa: ['anillo'] },
+      nico: { encima: ['cuchilloOxidado'], casa: ['pan'] },
+      silvio: { encima: ['cartas'], casa: ['soborno'] },
+      dalia: { encima: ['garrote', 'antorcha'], casa: ['cuerda'] },
     },
     porRutina: {
       lenador: { encima: ['hacha'], casa: ['pan'] },
@@ -115,14 +161,50 @@ const DatosObjetos = (() => {
   /* Quién tiene género a la venta (además de lo que lleve). Se repone cada mañana.
      Las claves son ids de personaje o de rutina (comerciantes). */
   const TIENDAS = {
-    bartolo: ['cuchillo', 'cuerda', 'antorcha', 'pan', 'queso', 'pala', 'capaOscura', 'candado', 'hierbas'],
+    bartolo: ['cuchillo', 'cuerda', 'antorcha', 'pan', 'queso', 'pala', 'candado'],
     lucia: ['hierbas'],
+    salvia: ['hierbas', 'vino', 'setaMortal'],
+    marta: ['cuchillo', 'hacha', 'martillo', 'pala', 'candado'],
+    mateo: ['pan', 'queso', 'vino'],
+    hortensia: ['pan', 'queso', 'vino'],
     mercader: ['pan', 'cuerda', 'antorcha'],
     posadero: ['pan', 'queso', 'vino'],
+    panadero: ['pan', 'queso'],
+    boticaria: ['hierbas'],
+    herrero: ['cuchillo', 'martillo', 'hacha'],
     buhonero: ['cuchilloOxidado', 'cuerda', 'antorcha', 'mapaViejo'],
     caravanero: ['vino', 'mapaViejo', 'cuerda', 'anillo'],
     contrabandista: ['ganzua', 'capaOscura', 'mascara', 'veneno', 'garfio'],
     minero: ['pala', 'antorcha', 'martillo'],
+    // Fase 6B: tiendas del Oasis
+    idris: ['queso', 'vino', 'cuerda', 'mapaViejo', 'anillo'],
+    tarek: ['cuchillo', 'lanza', 'martillo', 'candado'],
+    laila: ['hierbas', 'vino'],
+    nadia: ['pan', 'queso', 'hierbas'],
+    armeroOasis: ['cuchillo', 'lanza', 'martillo'],
+    curanderaOasis: ['hierbas'],
+    hortelana: ['pan', 'queso'],
+    // Fase 6C: mercado negro y montaña
+    malcor: ['cuchillo', 'lanza', 'hacha', 'veneno', 'capaOscura'],
+    fabiola: ['salvoconducto', 'mapaViejo', 'cartas', 'ganzua'],
+    severo: ['hierbas', 'veneno', 'vino'],
+    traficante: ['cuchillo', 'lanza', 'veneno', 'capaOscura'],
+    falsificador: ['salvoconducto', 'cartas', 'ganzua'],
+    curanderoClandestino: ['hierbas', 'veneno'],
+    pastor: ['queso', 'pan', 'cuerda'],
+  };
+
+  /* Objetos raros que rotan cada pocos días y género del vendedor ambulante */
+  const TIENDAS_RAROS = {
+    bartolo: ['capaOscura', 'ganzua', 'anillo', 'mapaViejo'],
+    marta: ['hacha', 'garfio', 'cuchillo'],
+    salvia: ['veneno', 'amuleto', 'hierbas'],
+    mateo: ['queso', 'vino'],
+    idris: ['soborno', 'capaOscura', 'mapaViejo'],
+    tarek: ['lanza', 'garfio', 'cuchillo'],
+    malcor: ['garfio', 'mascara', 'veneno', 'soborno'],
+    fabiola: ['salvoconducto', 'pergaminoAntiguo', 'mapaViejo'],
+    ambulante: ['capaOscura', 'mascara', 'mapaViejo', 'soborno', 'anillo', 'garfio'],
   };
 
   /* Objetos tirados por el mapa al empezar la partida */
@@ -144,5 +226,5 @@ const DatosObjetos = (() => {
   const porIndice = new Map(LISTA.map((o) => [o.id, o]));
   const porId = (id) => porIndice.get(id) || null;
 
-  return Object.freeze({ ETIQUETAS, LISTA, USOS, COMBINACIONES, POSESIONES, TIENDAS, HALLAZGOS, porId });
+  return Object.freeze({ ETIQUETAS, LISTA, USOS, COMBINACIONES, POSESIONES, TIENDAS, TIENDAS_RAROS, HALLAZGOS, porId });
 })();

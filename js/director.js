@@ -174,7 +174,7 @@ const Director = (() => {
    */
   function sembrar(semillaId = null) {
     const d = estado();
-    const libres = Mente.IDS.filter(Agendas.libre);
+    const libres = Mente.IDS.filter((id) => Agendas.libre(id) && !Mente.esNino(id));
     if (libres.length < 2) return null;
     const a = libres[Math.floor(Estado.aleatorio() * libres.length)];
     // Mejor alguien a quien ya conoce (tiene relación); si no, cualquiera

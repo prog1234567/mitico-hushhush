@@ -346,7 +346,8 @@ const Jugador = (() => {
    */
   function obtenerFrame(apariencia, dir, frame) {
     const hoja = Recursos.obtener('personaje_' + apariencia.especie);
-    const clave = `${apariencia.especie}|${apariencia.color}|${apariencia.pelaje || ''}|${dir}|${frame}|${hoja ? 1 : 0}`;
+    const nino = apariencia.nino ? 1 : 0;
+    const clave = `${apariencia.especie}|${apariencia.color}|${apariencia.pelaje || ''}|${nino}|${dir}|${frame}|${hoja ? 1 : 0}`;
     let lz = cache.get(clave);
     if (lz) return lz;
 
@@ -365,6 +366,14 @@ const Jugador = (() => {
       g.fillRect(0, 0, ANCHO_FRAME, ALTO_FRAME);
       g.globalCompositeOperation = 'source-over';
       g.drawImage(base, 0, 0);
+    }
+    if (nino) {
+      const esc = Util.crearLienzo(ANCHO_FRAME, ALTO_FRAME);
+      const ge = esc.getContext('2d');
+      ge.imageSmoothingEnabled = false;
+      const w = Math.round(ANCHO_FRAME * 0.8), h = Math.round(ALTO_FRAME * 0.78);
+      ge.drawImage(lz, Math.round((ANCHO_FRAME - w) / 2), ANCLA_Y - h, w, h);
+      lz = esc;
     }
     cache.set(clave, lz);
     return lz;

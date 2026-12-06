@@ -226,6 +226,8 @@ const Mente = (() => {
    * CONSULTAS BÁSICAS
    * ================================================================= */
   const definicion = (id) => DatosPersonajes.porId(id);
+  const etapa = (id) => (definicion(id) && definicion(id).etapa) || 'adulto';
+  const esNino = (id) => etapa(id) === 'nino';
 
   /** Estado guardado de un personaje (null si no existe o no hay partida). */
   function estado(id) {
@@ -724,18 +726,57 @@ const Mente = (() => {
   function cambiarEstado(id, nuevo, opciones = {}) {
     const st = estado(id);
     if (!st || !ESTADOS[nuevo]) return false;
+    // Regla general: los niños no pueden morir, ser heridos ni encarcelados
+    if (esNino(id) && (nuevo === 'muerto' || nuevo === 'herido' || nuevo === 'encarcelado')) return false;
     const antes = st.estado;
     st.estado = nuevo;
     st.estadoDesde = ahora();
     st.estadoHasta = Number.isFinite(opciones.dias) && opciones.dias > 0 ? partida().dia + opciones.dias : null;
     if (Number.isFinite(opciones.x) && Number.isFinite(opciones.y)) moverA(id, opciones);
     else if (nuevo === 'vivo' && antes !== 'vivo' && antes !== 'muerto') volverACasa(id);
-    if (antes !== nuevo) for (const fn of oyentesEstado) fn(id, antes, nuevo);
+    if (antes !== nuevo) {
+      for (const fn of oyentesEstado) fn(id, antes, nuevo);
+      reaccionFamiliarNinos(id, nuevo);
+    }
     return antes !== nuevo;
+  }
+
+  /** Los niños sienten el golpe si hieren, encierran o matan a alguien de su familia. */
+  function reaccionFamiliarNinos(victimaId, nuevo) {
+    if (nuevo !== 'muerto' && nuevo !== 'herido' && nuevo !== 'encarcelado' && nuevo !== 'huido') return;
+    const dv = definicion(victimaId);
+    if (!dv) return;
+    for (const ninoId of IDS) {
+      if (!esNino(ninoId) || ninoId === victimaId) continue;
+      const sn = estado(ninoId);
+      if (!sn || sn.estado === 'muerto') continue;
+      const dn = definicion(ninoId);
+      const r = (dn && dn.relaciones && dn.relaciones[victimaId]) || (dv.relaciones && dv.relaciones[ninoId]);
+      if (!r || r.vinculo !== 'familia') continue;
+      ajustarEmocion(ninoId, 'miedo', nuevo === 'muerto' ? 35 : 22);
+      ajustarEmocion(ninoId, 'tristeza', nuevo === 'muerto' ? 45 : 25);
+      // ¿Se queda huérfano? (sin ningún adulto/anciano de su familia vivo)
+      if (nuevo === 'muerto' && !sn.marcas.huerfano) {
+        const tieneMayorVivo = IDS.some((o) => {
+          if (o === ninoId || esNino(o)) return false;
+          const so = estado(o);
+          if (!so || so.estado === 'muerto') return false;
+          const do_ = definicion(o);
+          const rel = (dn && dn.relaciones && dn.relaciones[o]) || (do_ && do_.relaciones && do_.relaciones[ninoId]);
+          return rel && rel.vinculo === 'familia';
+        });
+        if (!tieneMayorVivo) {
+          sn.marcas.huerfano = true;
+          ajustarEmocion(ninoId, 'tristeza', 25);
+          ajustarEmocion(ninoId, 'miedo', 20);
+        }
+      }
+    }
   }
 
   /** Muerte: deja el cuerpo donde estaba (o en lugar) y los testigos lo recuerdan. */
   function matar(id, { autor = 'desconocido', lugar = null, privado = false } = {}) {
+    if (esNino(id)) return null;
     const st = estado(id);
     if (!st || st.estado === 'muerto') return null;
     const u = st.ubicacion;
@@ -746,6 +787,7 @@ const Mente = (() => {
 
   /** Herida: el personaje desaparece de su sitio unos días. Con autor, cuenta como agresión. */
   function herir(id, dias = 3, { autor = null, lugar = null } = {}) {
+    if (esNino(id)) return null;
     const st = estado(id);
     if (!st || st.estado === 'muerto') return null;
     const u = st.ubicacion;
@@ -1240,6 +1282,8 @@ const Mente = (() => {
     alCambiarEstado,
     normalizar,
     definicion,
+    etapa,
+    esNino,
     estado,
     nombre,
     nombreEspecie,

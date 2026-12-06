@@ -135,6 +135,7 @@ const Acciones = (() => {
   function motivo(accionId, id) {
     const a = D.ACCIONES[accionId];
     const st = Mente.estado(id);
+    if (Mente.esNino(id) && (a.delito || a.fuerza || a.plantado || a.noNinos)) return 'Es un niño: no puedes hacerle esto';
     if (!mejorOpcion(accionId, id)) return a.exige ? 'Necesitas veneno' : 'Necesitas un objeto';
     if (accionId === 'robarMonedas' && st.vida.monedas <= 0) return 'No lleva ni una moneda';
     if (accionId === 'robarObjeto' && !st.inventario.length) return 'No lleva nada encima';
@@ -330,10 +331,24 @@ const Acciones = (() => {
     }
 
     let extra = '';
-    if (exito) extra = EFECTOS[a.efecto]({ id, inst, lugar, delito }) || '';
-    else if (a.fuerza && !duerme && Estado.aleatorio() < ConfigMundo.objetos.probHeridaAlFallar) {
-      Estado.aplicarEfectos({ flags: { herido: true } });
-      extra = 'En el forcejeo sales herido.';
+    const yaHerido = !!Estado.partida.flags.herido;
+    if (exito) {
+      extra = EFECTOS[a.efecto]({ id, inst, lugar, delito }) || '';
+      if (['robarMonedas', 'robarObjeto', 'saquearCasa'].includes(a.efecto)) Estado.sumarHuella('robos', 1);
+      if (a.efecto === 'matar') Estado.sumarHuella('muertesCausadas', 1);
+      if (a.fuerza) Estado.sumarHuella('combates', 1);
+    } else if (a.fuerza && !duerme && Estado.aleatorio() < ConfigMundo.objetos.probHeridaAlFallar) {
+      Estado.sumarHuella('combates', 1);
+      if (yaHerido && Estado.aleatorio() < ConfigMundo.finales.probMuerteHeridoEnPelea && typeof Final !== 'undefined') {
+        Final.marcarTemprano('muerte', `No sobreviviste al forcejeo con ${Mente.nombre(id)} cuando ya estabas malherido.`);
+        Estado.partida.terminada = true;
+        extra = 'Ya estabas herido y el último golpe resulta fatal.';
+      } else {
+        Estado.aplicarEfectos({ flags: { herido: true } });
+        extra = yaHerido
+          ? 'Ya estabas herido y el golpe te deja al límite: otro enfrentamiento así podría matarte.'
+          : 'En el forcejeo sales herido (cúrate antes de volver a pelear).';
+      }
     }
     if (!exito && visto && Mente.estado(id).estado === 'vivo') {
       Mente.ajustarEmocion(id, 'miedo', 15);

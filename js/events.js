@@ -239,6 +239,9 @@ const Contenido = (() => {
     { id: 'claroNorte', nombre: 'Claro de los susurros', x: 2072, y: 1096, zona: 'bosque',
       color: '#b9a4ff', probabilidad: 1, coste: 1,
       textoTranquilo: 'El claro está en silencio. Demasiado silencio, quizá.' },
+    { id: 'espirituBosque', nombre: 'El Espíritu del Bosque', x: 2064, y: 1084, zona: 'bosque',
+      color: '#9cf5c6', probabilidad: 0, coste: 0,
+      textoTranquilo: 'Una luz verde y serena late entre las raíces del claro.' },
     { id: 'circuloSur', nombre: 'Círculo de piedras', x: 2328, y: 1784, zona: 'bosque',
       color: '#8fd9ff', probabilidad: 1, coste: 1,
       textoTranquilo: 'Las piedras están frías y cubiertas de musgo. Nada se mueve.' },
@@ -252,10 +255,31 @@ const Contenido = (() => {
     { id: 'tablonConcejo', nombre: 'Tablón del concejo', x: 696, y: 1192, zona: 'pueblo',
       color: '#f2d27a', probabilidad: 1, coste: 1,
       textoTranquilo: 'Avisos de siempre: se vende un burro, se busca aprendiz, prohibido pescar en la charca.' },
+    { id: 'mercadoPueblo', nombre: 'Mercado del pueblo', x: 824, y: 1496, zona: 'pueblo',
+      color: '#ffd27a', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Los toldos del mercado ondean al viento. Hoy los puestos están en calma.' },
+    { id: 'hotelPueblo', nombre: 'El Hotel del Cruce', x: 872, y: 1272, zona: 'pueblo',
+      color: '#e08d9b', probabilidad: 0, coste: 0,
+      textoTranquilo: 'El farol del hotel alumbra la entrada.' },
+    { id: 'temploPueblo', nombre: 'Templo del pueblo', x: 488, y: 1176, zona: 'pueblo',
+      color: '#b9c8ff', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Dentro del templo solo se oye el crepitar de las velas y el eco de la campana.' },
     // --- Desierto ---
     { id: 'oasisPalmeras', nombre: 'Palmeras del oasis', x: 3368, y: 1592, zona: 'desierto',
       color: '#8ff0c8', probabilidad: 1, coste: 1,
       textoTranquilo: 'El agua del oasis está tibia. Una lagartija te mira desde una palmera.' },
+    { id: 'pozoOasis', nombre: 'Pozo central del Oasis', x: 3376, y: 1648, zona: 'desierto',
+      color: '#6fd0c8', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Los cántaros tintinean junto al brocal del pozo mientras corre la brisa seca.' },
+    { id: 'mercadoOasis', nombre: 'Mercado de caravanas', x: 3344, y: 1616, zona: 'desierto',
+      color: '#ffd27a', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Especias, telas y odres de agua se apilan bajo los toldos del mercado.' },
+    { id: 'almacenAgua', nombre: 'Almacén de agua', x: 3568, y: 1536, zona: 'desierto',
+      color: '#5aaabb', probabilidad: 0.7, coste: 1,
+      textoTranquilo: 'Las grandes tinajas de barro guardan el agua fresca a la sombra de la cúpula.' },
+    { id: 'tiendaJefa', nombre: 'Tienda de la jefa', x: 3424, y: 1424, zona: 'desierto',
+      color: '#c9553f', probabilidad: 0.8, coste: 1,
+      textoTranquilo: 'El estandarte del Oasis ondea sobre la jaima principal.' },
     { id: 'costillarDuna', nombre: 'Costillar de la duna', x: 3688, y: 1352, zona: 'desierto',
       color: '#f0e0b0', probabilidad: 1, coste: 1,
       textoTranquilo: 'Los huesos de la bestia blanquean al sol. El viento silba entre las costillas.' },
@@ -266,10 +290,16 @@ const Contenido = (() => {
     { id: 'mojonCumbre', nombre: 'Mojón de la cumbre', x: 2824, y: 552, zona: 'montana',
       color: '#ffffff', probabilidad: 1, coste: 1,
       textoTranquilo: 'Desde el mojón se ve medio mundo: el bosque, las dunas, el humo del pueblo.' },
+    { id: 'santuarioMontana', nombre: 'Santuario antiguo', x: 2112, y: 240, zona: 'montana',
+      color: '#c8d6ff', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Las losas grabadas del observatorio antiguo guardan silencio bajo la escarcha.' },
     // --- Ruinas ---
     { id: 'arcoRuinas', nombre: 'Arco de la entrada', x: 2216, y: 2408, zona: 'ruinas',
       color: '#c8c0b0', probabilidad: 1, coste: 1,
       textoTranquilo: 'Bajo el arco hay inscripciones gastadas que nadie sabe leer.' },
+    { id: 'mercadoNegro', nombre: 'Mercado negro', x: 2048, y: 2592, zona: 'ruinas',
+      color: '#8b6fd6', probabilidad: 0.9, coste: 1,
+      textoTranquilo: 'Faroles bajos y lonas oscuras cubren los puestos del mercado negro.' },
     { id: 'bibliotecaHundida', nombre: 'Biblioteca hundida', x: 1608, y: 2664, zona: 'ruinas',
       color: '#d0a8ff', probabilidad: 1, coste: 1,
       textoTranquilo: 'Estantes podridos y legajos mojados. Huele a moho y a siglos.' },
@@ -1368,6 +1398,906 @@ const Contenido = (() => {
           texto: 'Dejarlo por si vuelve su dueño',
           efectos: { stats: { karma: 3 }, tiempo: 0 },
           resultado: 'Lo apartas del camino para que no se pise. Ojalá alguien haga lo mismo por ti algún día.',
+        },
+      ],
+    },
+    /* =================================================================
+     * FASE 6A: EVENTOS DEL PUEBLO
+     * ================================================================= */
+    {
+      id: 'disputaFamilias',
+      titulo: 'Rencillas entre familias',
+      tipo: 'personal',
+      actor: 'bartolo',
+      texto: 'En mitad de la plaza, {actor} y Marta la herrera discuten a voces por el sitio de los carros. La abuela Ágata intenta poner calma mientras unos cuantos vecinos miran de reojo.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { zonas: ['pueblo'], personajes: { bartolo: { estados: ['vivo'] }, marta: { estados: ['vivo'] } } },
+      opciones: [
+        {
+          texto: 'Dar la razón a Casa Tejón (Bartolo)',
+          efectos: {
+            stats: { fama: 2 },
+            personajes: { bartolo: { opinion: 12, relaciones: { marta: -8 } }, marta: { opinion: -10, emociones: { rabia: 15 } } },
+          },
+          resultado: 'Bartolo asiente satisfecho. Marta aprieta el martillo y se vuelve a su fragua sin despedirse.',
+        },
+        {
+          texto: 'Dar la razón a Casa Zorro (Marta)',
+          efectos: {
+            stats: { fama: 2 },
+            personajes: { marta: { opinion: 12, relaciones: { bartolo: -8 } }, bartolo: { opinion: -10, emociones: { rabia: 15 } } },
+          },
+          resultado: 'Marta suelta una risa seca y agradece el apoyo. Bartolo refunfuña entre dientes.',
+        },
+        {
+          texto: 'Proponer un reparto justo del espacio',
+          tirada: {
+            etiqueta: 'convencer', base: 0.55, stats: { fama: 0.008, lealtadPueblos: 0.008 },
+            exito: {
+              resultado: 'Los dos bajan el tono. Ágata te sonríe agradecida por evitar que la sangre llegue al río.',
+              efectos: { stats: { karma: 3, lealtadPueblos: 3 }, personajes: { bartolo: { opinion: 6 }, marta: { opinion: 6 }, agata: { opinion: 10 } } },
+            },
+            fallo: {
+              resultado: 'Nadie quiere ceder hoy. Acaban marchándose cada uno por su lado, más enfadados que antes.',
+              efectos: { personajes: { bartolo: { emociones: { rabia: 8 } }, marta: { emociones: { rabia: 8 } } } },
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'roboMercado',
+      titulo: '¡Al ladrón en el mercado!',
+      tipo: 'amenaza',
+      actor: 'mateo',
+      texto: 'Un grito recorre los puestos: a {actor} el panadero le acaban de birlar una bolsa de monedas del mostrador. Alguien señala una sombra que se cuela hacia el callejón.',
+      probabilidadBase: 0.4,
+      unaSolaVez: false,
+      condiciones: { zonas: ['pueblo'], momentos: ['manana', 'tarde'], personajes: { mateo: { estados: ['vivo'] } } },
+      opciones: [
+        {
+          texto: 'Salir corriendo tras el ladrón',
+          tirada: {
+            etiqueta: 'perseguir', base: 0.5, stats: { valentia: 0.01 },
+            exito: {
+              resultado: 'Alcanzas al ratero junto a la garita y recuperas la bolsa. Mateo te recompensa con pan recién hecho y unas monedas.',
+              efectos: { stats: { fama: 4, karma: 3 }, sumarFlags: { monedas: 3 }, darObjeto: 'pan', personajes: { mateo: { opinion: 15 } } },
+            },
+            fallo: {
+              resultado: 'Se te escapa entre los carros. Mateo suspira y recoge los cestos caídos.',
+              efectos: { stats: { valentia: 1 }, personajes: { mateo: { opinion: 4, emociones: { rabia: 10 } } } },
+            },
+          },
+        },
+        {
+          texto: 'Aprovechar el alboroto y recoger lo que cayó',
+          efectos: { stats: { karma: -3 }, sumarFlags: { monedas: 2 }, darObjeto: 'queso' },
+          resultado: 'Mientras todos miran hacia el callejón, te guardas un par de monedas y un queso.',
+        },
+        {
+          texto: 'Ayudar a calmar a los tenderos',
+          efectos: { stats: { lealtadPueblos: 2 }, personajes: { mateo: { opinion: 6 }, bartolo: { opinion: 4 } } },
+          resultado: 'Echas una mano a recolocar el puesto antes de que cunda el pánico.',
+        },
+      ],
+    },
+    {
+      id: 'enfermedadPueblo',
+      titulo: 'Fiebre en las casas bajas',
+      tipo: 'personal',
+      actor: 'salvia',
+      texto: '{actor} la boticaria sale deprisa con un cesto de frascos. «Varios vecinos han caído con fiebre desde anoche, y Pipo también está destemplado. Hacen falta hierbas frescas del lindero».',
+      probabilidadBase: 0.4,
+      unaSolaVez: false,
+      condiciones: { zonas: ['pueblo'], personajes: { salvia: { estados: ['vivo'] } } },
+      opciones: [
+        {
+          texto: 'Entregarle hierbas curativas de tu morral',
+          requisitos: { objetos: ['medicina'] },
+          motivo: 'Necesitas hierbas curativas',
+          efectos: {
+            gastarObjeto: 'medicina',
+            stats: { karma: 6, fama: 4, lealtadPueblos: 4 },
+            personajes: { salvia: { opinion: 18, emociones: { alegria: 15 } }, lucia: { opinion: 15 } },
+          },
+          resultado: 'Salvia prepara la infusión al instante. En unas horas la fiebre empieza a ceder.',
+        },
+        {
+          texto: 'Ayudarla a hervir agua y cuidar a los enfermos',
+          efectos: {
+            stats: { karma: 3, lealtadPueblos: 2 },
+            personajes: { salvia: { opinion: 10 }, lucia: { opinion: 8 } },
+          },
+          resultado: 'Pasas el rato cargando cubos de agua y cambiando paños fríos.',
+        },
+        {
+          texto: 'Mantenerte lejos por si es contagioso',
+          efectos: { personajes: { salvia: { opinion: -4 } } },
+          resultado: 'Prefieres no acercarte demasiado y sigues tu camino.',
+        },
+      ],
+    },
+    {
+      id: 'discusionConcejo',
+      titulo: 'Voces en el Concejo',
+      tipo: 'historia',
+      actor: 'petra',
+      texto: 'Al pasar junto al concejo oyes discutir a {actor} y a su hermano Gaspar. «¡Hay que reforzar la guardia y preparar armas antes de que el Oasis mueva ficha!», insiste Gaspar.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { zonas: ['pueblo'], personajes: { petra: { estados: ['vivo'] }, gaspar: { estados: ['vivo'] } } },
+      opciones: [
+        {
+          texto: 'Apoyar la postura firme de Gaspar',
+          efectos: {
+            stats: { valentia: 2 },
+            personajes: { gaspar: { opinion: 12 }, petra: { opinion: 4 } },
+          },
+          resultado: 'Gaspar asiente con una sonrisa fría: «Por fin alguien con sentido común».',
+        },
+        {
+          texto: 'Pedir prudencia y diálogo con el Oasis',
+          efectos: {
+            stats: { karma: 3, lealtadPueblos: 2 },
+            personajes: { petra: { opinion: 8 }, gaspar: { opinion: -8, emociones: { rabia: 10 } } },
+          },
+          resultado: 'Petra escucha en silencio y asiente despacio. Gaspar cierra su cuaderno de golpe.',
+        },
+        {
+          texto: 'Escuchar desde la ventana sin entrar',
+          efectos: { stats: { fama: 0 } },
+          resultado: 'Anotan la hora del relevo de la guardia antes de que ambos salgan al porche.',
+        },
+      ],
+    },
+    {
+      id: 'peleaHotel',
+      titulo: 'Jaleo en El Hotel',
+      tipo: 'amenaza',
+      actor: 'hortensia',
+      texto: 'De la puerta de El Hotel del Cruce salen gritos y el ruido de una silla rota. Lalo intenta sujetar a dos parroquianos pasados de vino mientras {actor} busca una escoba.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { zonas: ['pueblo'], momentos: ['tarde', 'noche'], personajes: { hortensia: { estados: ['vivo'] } } },
+      opciones: [
+        {
+          texto: 'Ayudar a Lalo y Hortensia a sacarlos a la calle',
+          tirada: {
+            etiqueta: 'luchar', base: 0.55, stats: { valentia: 0.01 }, flags: { herido: -0.15 },
+            exito: {
+              resultado: 'Entre Lalo y tú los ponéis en el empedrado sin que rompan más jarras. Hortensia te invita a un trago.',
+              efectos: { stats: { fama: 3, valentia: 2 }, darObjeto: 'vino', personajes: { hortensia: { opinion: 14 }, lalo: { opinion: 12 } } },
+            },
+            fallo: {
+              resultado: 'Te llevas un codazo en el forcejeo, aunque al final la calma vuelve al salón.',
+              efectos: { flags: { herido: true }, personajes: { hortensia: { opinion: 6 }, lalo: { opinion: 6 } } },
+            },
+          },
+        },
+        {
+          texto: 'Invitarles a una ronda para calmarlos (2 monedas)',
+          requisitos: { flags: { monedas: { min: 2 } } },
+          motivo: 'Necesitas 2 monedas',
+          efectos: { sumarFlags: { monedas: -2 }, stats: { karma: 2, fama: 3 }, personajes: { hortensia: { opinion: 8 }, lalo: { opinion: 10 } } },
+          resultado: 'El vino amansa a las fieras. En cinco minutos brindan todos juntos.',
+        },
+        {
+          texto: 'Dar un rodeo y evitar el lío',
+          efectos: {},
+          resultado: 'Dejas que el hotel resuelva sus propios asuntos.',
+        },
+      ],
+    },
+    {
+      id: 'rumorBosquePueblo',
+      titulo: 'Susurros desde el lindero',
+      tipo: 'sobrenatural',
+      actor: 'bruno',
+      texto: 'Junto al templo, {actor} conversa en voz baja con Olmo y varios vecinos. «Anoche los árboles del lindero brillaron sin fuego alguno. Algunos dicen que el bosque está recordando cosas viejas».',
+      probabilidadBase: 0.4,
+      unaSolaVez: false,
+      condiciones: { zonas: ['pueblo'], personajes: { bruno: { estados: ['vivo'] } } },
+      opciones: [
+        {
+          texto: 'Escuchar con respeto y preguntar por el bosque',
+          efectos: { stats: { afinidadBosque: 4, karma: 2 }, personajes: { bruno: { opinion: 12 }, olmo: { opinion: 6 } } },
+          resultado: 'El Hermano Bruno te mira largo rato: «El bosque nunca olvida a quien camina en paz por él».',
+        },
+        {
+          texto: 'Decir que son supersticiones y que el peligro real es el Oasis',
+          efectos: { stats: { valentia: 2, afinidadBosque: -3 }, personajes: { bruno: { opinion: -6 }, gaspar: { opinion: 6 } } },
+          resultado: 'Algunos asienten nerviosos; Bruno baja la cabeza y vuelve a sus velas.',
+        },
+      ],
+    },
+
+    /* =================================================================
+     * FASE 6B: EVENTOS DE GUERRA Y DESIERTO
+     * ================================================================= */
+    {
+      id: 'escaramuzaBosque',
+      titulo: 'Escaramuza en el bosque',
+      tipo: 'amenaza',
+      texto: 'Entre los troncos del bosque resuena el choque de lanzas y escudos. Una patrulla del Pueblo y otra del Oasis se han topado en la senda.',
+      probabilidadBase: 0.65,
+      unaSolaVez: false,
+      condiciones: { zonas: ['bosque'], faseGuerra: ['escaramuzas', 'guerraAbierta'] },
+      opciones: [
+        {
+          texto: 'Apoyar a la patrulla del Pueblo',
+          tirada: {
+            etiqueta: 'luchar', base: 0.5, stats: { valentia: 0.01 },
+            exito: {
+              resultado: 'Ayudas a rechazar a los exploradores del Oasis. La patrulla del Pueblo te lo agradece.',
+              efectos: { reputacionBando: { pueblo: 12, aldea: -12 }, tensionGuerra: 0.06, stats: { valentia: 3 } },
+            },
+            fallo: {
+              resultado: 'En el cruce de golpes sales malparado y ambos grupos se repliegan.',
+              efectos: { flags: { herido: true }, reputacionBando: { pueblo: 4, aldea: -6 } },
+            },
+          },
+        },
+        {
+          texto: 'Apoyar a los guerreros del Oasis',
+          tirada: {
+            etiqueta: 'luchar', base: 0.5, stats: { valentia: 0.01 },
+            exito: {
+              resultado: 'Cubres el flanco de los del Oasis y obligan al Pueblo a retroceder.',
+              efectos: { reputacionBando: { aldea: 12, pueblo: -12 }, tensionGuerra: 0.06, stats: { valentia: 3 } },
+            },
+            fallo: {
+              resultado: 'Recibes un golpe en el hombro antes de poder abrirte paso.',
+              efectos: { flags: { herido: true }, reputacionBando: { aldea: 4, pueblo: -6 } },
+            },
+          },
+        },
+        {
+          texto: 'Interponerte para frenar el choque',
+          tirada: {
+            etiqueta: 'convencer', base: 0.42, stats: { karma: 0.008, fama: 0.005 },
+            exito: {
+              resultado: 'Tu voz firme hace bajar las armas antes de que haya muertos.',
+              efectos: { tensionGuerra: -0.08, stats: { karma: 4, fama: 3 }, reputacionBando: { pueblo: 4, aldea: 4 } },
+            },
+            fallo: {
+              resultado: 'Nadie te escucha en medio del griterío y tienes que apartarte.',
+              efectos: { tensionGuerra: 0.04 },
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'emboscadaCamino',
+      titulo: 'Emboscada en el camino',
+      tipo: 'amenaza',
+      viaje: true,
+      texto: 'Un tronco atravesado corta el sendero. Tres figuras armadas salen de detrás de unas rocas pidiendo que te identifiques.',
+      probabilidadBase: 0.55,
+      unaSolaVez: false,
+      condiciones: { zonas: ['bosque', 'desierto'], faseGuerra: ['escaramuzas', 'guerraAbierta'] },
+      opciones: [
+        {
+          texto: 'Abrirte paso por la fuerza',
+          tirada: {
+            etiqueta: 'luchar', base: 0.45, stats: { valentia: 0.012 }, flags: { herido: -0.15 },
+            exito: {
+              resultado: 'Rompes el cerco a golpes y sigues tu camino sin mirar atrás.',
+              efectos: { stats: { valentia: 4 } },
+            },
+            fallo: {
+              resultado: 'Te alcanzan al escapar y pierdes parte de tus monedas.',
+              efectos: { flags: { herido: true }, sumarFlags: { monedas: -4 } },
+            },
+          },
+        },
+        {
+          texto: 'Pagar paso franco (4 monedas)',
+          requisitos: { flags: { monedas: { min: 4 } } },
+          motivo: 'Necesitas 4 monedas',
+          efectos: { sumarFlags: { monedas: -4 } },
+          resultado: 'Toman las monedas sin decir palabra y apartan el tronco.',
+        },
+        {
+          texto: 'Escabullirte aprovechando el terreno',
+          tirada: {
+            etiqueta: 'huir', base: 0.55, stats: { afinidadBosque: 0.008 },
+            exito: { resultado: 'Desapareces entre la maleza y las sombras antes de que reaccionen.', efectos: {} },
+            fallo: { resultado: 'Te descubren y te llevas una pedrada al correr.', efectos: { flags: { herido: true } } },
+          },
+        },
+      ],
+    },
+    {
+      id: 'ultimatumGuerra',
+      titulo: 'El ultimátum',
+      tipo: 'historia',
+      prioritario: true,
+      unaSolaVez: true,
+      texto: 'Los tambores y las campanas suenan al unísono a ambos lados del valle. El Pueblo exige que el Oasis se retire del lindero; la Aldea del Oasis responde que no renunciará al agua del bosque.',
+      probabilidadBase: 0.75,
+      condiciones: { faseGuerra: ['escaramuzas', 'guerraAbierta'], diaMin: 6 },
+      opciones: [
+        {
+          texto: 'Llevar un mensaje de moderación a los líderes',
+          efectos: { tensionGuerra: -0.06, stats: { karma: 3 }, reputacionBando: { pueblo: 5, aldea: 5 } },
+          resultado: 'Tu postura templada recuerda a ambos bandos el precio de una guerra total.',
+        },
+        {
+          texto: 'Aprovechar el pánico para hacer negocio',
+          efectos: { sumarFlags: { monedas: 6 }, tensionGuerra: 0.05, stats: { karma: -2 } },
+          resultado: 'La incertidumbre abre bolsas rápidas entre quienes compran provisiones.',
+        },
+      ],
+    },
+    {
+      id: 'mensajeroHerido',
+      titulo: 'Mensajero herido',
+      tipo: 'personal',
+      viaje: true,
+      texto: 'Junto a una piedra del camino yace un correo con el brazo vendado y un pliego sellado en la mano. «No puedo seguir… lleva esto a su destino o quédatelo».',
+      probabilidadBase: 0.5,
+      unaSolaVez: false,
+      condiciones: { zonas: ['bosque', 'desierto'], faseGuerra: ['escaramuzas', 'guerraAbierta'] },
+      opciones: [
+        {
+          texto: 'Ayudarle y entregar el pliego a su bando',
+          efectos: { stats: { karma: 3 }, sumarFlags: { monedas: 5 }, reputacionBando: { pueblo: 6, aldea: 6 } },
+          resultado: 'Curas su brazo con agua limpia y aseguras que el mensaje llegue a salvo.',
+        },
+        {
+          texto: 'Leer el pliego en secreto antes de seguir',
+          efectos: { darObjeto: 'cartas', tensionGuerra: 0.04, stats: { karma: -2 } },
+          resultado: 'Guardas las cartas con información de movimientos de tropas.',
+        },
+      ],
+    },
+    {
+      id: 'reclutamientoForzoso',
+      titulo: 'Leva en la plaza',
+      tipo: 'amenaza',
+      texto: 'Un oficial golpea un tambor en la plaza mientras apunta nombres en una lista. «Todo brazo útil hace falta ahora mismo».',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { zonas: ['pueblo', 'desierto'], faseGuerra: ['escaramuzas', 'guerraAbierta'] },
+      opciones: [
+        {
+          texto: 'Ofrecer provisiones en lugar de servicio',
+          requisitos: { flags: { provisiones: { min: 1 } } },
+          motivo: 'Necesitas 1 provisión',
+          efectos: { sumarFlags: { provisiones: -1 }, stats: { fama: 2 } },
+          resultado: 'Aceptan el fardo de comida y tachan tu nombre de la lista.',
+        },
+        {
+          texto: 'Responder con firmeza que eres un viajero libre',
+          tirada: {
+            etiqueta: 'convencer', base: 0.55, stats: { fama: 0.008, valentia: 0.005 },
+            exito: { resultado: 'El oficial resopla y pasa de largo hacia otra puerta.', efectos: {} },
+            fallo: { resultado: 'Te miran con hostilidad por negarte a colaborar.', efectos: { reputacionBando: { pueblo: -6, aldea: -6 } } },
+          },
+        },
+      ],
+    },
+    {
+      id: 'treguaFragil',
+      titulo: 'Una tregua frágil',
+      tipo: 'personal',
+      texto: 'Dos emisarios con banderas blancas se reúnen en terreno neutral para intercambiar heridos y hablar de una tregua.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { faseGuerra: ['escaramuzas', 'guerraAbierta'] },
+      opciones: [
+        {
+          texto: 'Respaldar la tregua con tu palabra',
+          efectos: { treguaDias: 3, tensionGuerra: -0.1, stats: { karma: 4 }, reputacionBando: { pueblo: 6, aldea: 6 } },
+          resultado: 'Ambos emisarios firman una pausa de tres días en los choques.',
+        },
+        {
+          texto: 'Sembrar dudas sobre la buena fe del contrario',
+          efectos: { tensionGuerra: 0.12, stats: { karma: -4 } },
+          resultado: 'La desconfianza estalla y los emisarios se marchan sin acuerdo.',
+        },
+      ],
+    },
+    {
+      id: 'cumbrePazEvento',
+      titulo: 'Voces para una cumbre',
+      tipo: 'historia',
+      prioritario: true,
+      unaSolaVez: true,
+      texto: 'Los ancianos de ambos lados —el Hermano Bruno y Hakim— han hecho correr la voz de que aún es posible celebrar una cumbre de paz si alguien de confianza media entre Petra y Sahira.',
+      probabilidadBase: 0.5,
+      condiciones: { faseGuerra: ['escaramuzas', 'guerraAbierta'], diaMin: 14 },
+      opciones: [
+        {
+          texto: 'Comprometerte a mediar por la paz',
+          efectos: { tensionGuerra: -0.1, reputacionBando: { pueblo: 10, aldea: 10 }, stats: { karma: 5 } },
+          resultado: 'Tu nombre empieza a sonar como garante de un posible acuerdo.',
+        },
+        {
+          texto: 'Ignorar la propuesta: la guerra seguirá su curso',
+          efectos: { tensionGuerra: 0.05 },
+          resultado: 'Dejas que las armas decidan.',
+        },
+      ],
+    },
+    {
+      id: 'espiaDescubierto',
+      titulo: 'Espía descubierto',
+      tipo: 'amenaza',
+      texto: 'Un grito rompe la calma: alguien ha sorprendido a un informante escondido tras unas tinajas con notas cifradas.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { zonas: ['pueblo', 'desierto'], faseGuerra: ['escaramuzas', 'guerraAbierta'] },
+      opciones: [
+        {
+          texto: 'Entregar al sospechoso a la guardia local',
+          efectos: { reputacionBando: { pueblo: 6, aldea: 6 }, tensionGuerra: 0.05, stats: { fama: 2 } },
+          resultado: 'La guardia se lo lleva entre murmullos de alarma.',
+        },
+        {
+          texto: 'Ayudarle a escapar a cambio de sus notas',
+          efectos: { darObjeto: 'cartas', stats: { karma: -2 } },
+          resultado: 'Te desliza un fajo de cartas antes de perderse por la callejuela.',
+        },
+      ],
+    },
+    {
+      id: 'sabotajePozoEvento',
+      titulo: 'Sombras junto al pozo',
+      tipo: 'amenaza',
+      texto: 'De madrugada ves a una silueta inclinada sobre el brocal del pozo central con un frasco oscuro en la mano.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { zonas: ['desierto'], momentos: ['noche'], faseGuerra: ['escaramuzas', 'guerraAbierta'] },
+      opciones: [
+        {
+          texto: 'Dar la voz de alarma y detenerle',
+          tirada: {
+            etiqueta: 'luchar', base: 0.55, stats: { valentia: 0.01 },
+            exito: { resultado: 'Evitas el sabotaje; toda la Aldea del Oasis te queda agradecida.', efectos: { reputacionBando: { aldea: 16 }, stats: { fama: 4, karma: 3 } } },
+            fallo: { resultado: 'Huye en la oscuridad, aunque al menos no llegó a vaciar el frasco.', efectos: { reputacionBando: { aldea: 6 } } },
+          },
+        },
+        {
+          texto: 'Mirar hacia otro lado',
+          efectos: { tensionGuerra: 0.08, stats: { karma: -4 } },
+          resultado: 'Al amanecer el agua sabe amarga y cunde la rabia en el Oasis.',
+        },
+      ],
+    },
+    {
+      id: 'caravanaAtacada',
+      titulo: 'Caravana atacada',
+      tipo: 'amenaza',
+      viaje: true,
+      texto: 'Dos camellos sueltos y fardos abiertos bloquean la pista arenosa: una caravana acaba de sufrir un asalto.',
+      probabilidadBase: 0.5,
+      unaSolaVez: false,
+      condiciones: { zonas: ['desierto'], faseGuerra: ['escaramuzas', 'guerraAbierta'] },
+      opciones: [
+        {
+          texto: 'Ayudar a recoger la carga y escoltar a los mercaderes',
+          efectos: { sumarFlags: { monedas: 5 }, reputacionBando: { aldea: 10 }, stats: { karma: 3 } },
+          resultado: 'Los caravaneros te recompensan por tu ayuda hasta el caravasar.',
+        },
+        {
+          texto: 'Quedarte con lo que cayó de las alforjas',
+          efectos: { darObjeto: 'queso', sumarFlags: { monedas: 4 }, stats: { karma: -4 } },
+          resultado: 'Recoges víveres y monedas antes de que llegue la patrulla.',
+        },
+      ],
+    },
+    {
+      id: 'refugiadosCamino',
+      titulo: 'Familias en el camino',
+      tipo: 'personal',
+      texto: 'Un grupo de familias carga hatillos de ropa hacia las montañas huyendo del ruido de los combates.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { faseGuerra: ['guerraAbierta'] },
+      opciones: [
+        {
+          texto: 'Compartir tus provisiones con ellos',
+          requisitos: { flags: { provisiones: { min: 1 } } },
+          motivo: 'Necesitas 1 provisión',
+          efectos: { sumarFlags: { provisiones: -1 }, stats: { karma: 5, fama: 2 } },
+          resultado: 'Te bendicen con lágrimas en los ojos antes de seguir subiendo.',
+        },
+        {
+          texto: 'Indicarles los senderos más seguros',
+          efectos: { stats: { karma: 2 } },
+          resultado: 'Les marcas en el polvo los pasos menos vigilados.',
+        },
+      ],
+    },
+    {
+      id: 'traicionEnFilas',
+      titulo: 'Sospechas en las filas',
+      tipo: 'personal',
+      texto: 'Un centinela te aparta a un lado y te enseña un mensaje interceptado: «Alguien de dentro está pasando mapas al enemigo».',
+      probabilidadBase: 0.4,
+      unaSolaVez: false,
+      condiciones: { faseGuerra: ['escaramuzas', 'guerraAbierta'], alistado: true },
+      opciones: [
+        {
+          texto: 'Ayudar a reforzar las guardias',
+          efectos: { reputacionBando: { pueblo: 5, aldea: 5 }, stats: { valentia: 2 } },
+          resultado: 'Doblas los turnos nocturnos y la filtración se detiene.',
+        },
+        {
+          texto: 'Restarle importancia para no sembrar pánico',
+          efectos: { tensionGuerra: -0.03 },
+          resultado: 'Calmas los ánimos, aunque la duda sigue ahí.',
+        },
+      ],
+    },
+
+    /* ---------- Eventos propios del desierto (fase 6B) ---------- */
+    {
+      id: 'tormentaArena',
+      titulo: 'Tormenta de arena',
+      tipo: 'amenaza',
+      texto: 'El horizonte se tiñe de ocre y un viento ardiente levanta muros de arena que borran las huellas en segundos.',
+      probabilidadBase: 0.55,
+      unaSolaVez: false,
+      condiciones: { zonas: ['desierto'] },
+      opciones: [
+        {
+          texto: 'Buscar refugio tras una roca y esperar',
+          efectos: { tiempo: 1 },
+          resultado: 'Te cubres la cara con la capa hasta que amaina el vendaval.',
+        },
+        {
+          texto: 'Seguir avanzando guiándote por el sol',
+          tirada: {
+            etiqueta: 'percibir', base: 0.5, stats: { valentia: 0.008 },
+            exito: { resultado: 'Consigues cruzar el frente de arena y encuentras una pieza perdida en la duna.', efectos: { darObjeto: 'cuchilloOxidado' } },
+            fallo: { resultado: 'La arena te azota y pierdes fuerzas antes de salir.', efectos: { flags: { herido: true }, tiempo: 1 } },
+          },
+        },
+      ],
+    },
+    {
+      id: 'caravanaDesierto',
+      titulo: 'Caravana del este',
+      tipo: 'suerte',
+      texto: 'Una fila de camellos cargados de telas y especias avanza tintineando hacia el caravasar.',
+      probabilidadBase: 0.5,
+      unaSolaVez: false,
+      condiciones: { zonas: ['desierto'] },
+      opciones: [
+        {
+          texto: 'Cambiar historias del bosque por víveres',
+          efectos: { sumarFlags: { provisiones: 1 }, stats: { fama: 2 }, reputacionBando: { aldea: 4 } },
+          resultado: 'Los caravaneros te ofrecen dátiles y agua fresca a cambio de noticias del oeste.',
+        },
+        {
+          texto: 'Comprar un objeto raro de paso (6 monedas)',
+          requisitos: { flags: { monedas: { min: 6 } } },
+          motivo: 'Necesitas 6 monedas',
+          efectos: { sumarFlags: { monedas: -6 }, darObjeto: 'mapaViejo' },
+          resultado: 'Te hacen un hueco en su fardo y te entregan un viejo mapa del desierto.',
+        },
+      ],
+    },
+    {
+      id: 'hallazgoOasis',
+      titulo: 'Hallazgo en el oasis',
+      tipo: 'suerte',
+      texto: 'Junto a las raíces de una palmera del oasis asoma una caja de latón medio enterrada en el barro húmedo.',
+      probabilidadBase: 0.45,
+      unaSolaVez: true,
+      condiciones: { zonas: ['desierto'], puntos: ['oasisPalmeras', 'pozoOasis'] },
+      opciones: [
+        {
+          texto: 'Abrirlo con cuidado',
+          efectos: { darObjeto: 'anillo', sumarFlags: { monedas: 4 }, stats: { afinidadBosque: 2 } },
+          resultado: 'Dentro hay un anillo de plata y monedas antiguas de cuando el Pueblo y el Oasis comerciaban en paz.',
+        },
+        {
+          texto: 'Entregarlo a Hakim o Yamila para la aldea',
+          efectos: { reputacionBando: { aldea: 12 }, stats: { karma: 5 } },
+          resultado: 'Agradecen tu honradez: el hallazgo servirá para reparar las acequias.',
+        },
+      ],
+    },
+
+    /* =================================================================
+     * FASE 6C: MONTAÑA NEVADA, RUINAS Y BOSQUE
+     * ================================================================= */
+    {
+      id: 'ventiscaMontana',
+      titulo: 'Ventisca en la cumbre',
+      tipo: 'amenaza',
+      texto: 'Un viento helado levanta la nieve de golpe y borra el sendero. Apenas ves dos pasos por delante.',
+      probabilidadBase: 0.55,
+      unaSolaVez: false,
+      condiciones: { zonas: ['montana'] },
+      opciones: [
+        {
+          texto: 'Refugiarte tras un saliente hasta que pase',
+          efectos: { tiempo: 2 },
+          resultado: 'Pierdes dos momentos esperando bajo la capa a que amaine el vendaval.',
+        },
+        {
+          texto: 'Seguir avanzando a tientas',
+          tirada: {
+            etiqueta: 'percibir', base: 0.45, stats: { valentia: 0.008 },
+            exito: { resultado: 'Encuentras las estacas de Rodrigo y sales del paso a salvo.', efectos: { stats: { valentia: 2 } } },
+            fallo: { resultado: 'El frío cala hasta los huesos y resbalas en el hielo.', efectos: { flags: { herido: true }, tiempo: 1 } },
+          },
+        },
+      ],
+    },
+    {
+      id: 'aludMontana',
+      titulo: 'Alud en la ladera',
+      tipo: 'amenaza',
+      viaje: true,
+      texto: 'Un crujido seco retumba arriba. Una masa de nieve y piedras se desprende hacia el camino.',
+      probabilidadBase: 0.5,
+      unaSolaVez: false,
+      condiciones: { zonas: ['montana'] },
+      opciones: [
+        {
+          texto: 'Saltar hacia la pared de roca',
+          tirada: {
+            etiqueta: 'huir', base: 0.55, stats: { valentia: 0.008 },
+            exito: { resultado: 'Te pegas al risco justo a tiempo mientras la nieve pasa rugiendo.', efectos: {} },
+            fallo: { resultado: 'Un golpe de nieve te arrastra varios metros y te deja magullado.', efectos: { flags: { herido: true }, tiempo: 1 } },
+          },
+        },
+        {
+          texto: 'Despejar luego el paso con una pala',
+          requisitos: { objetos: ['cavar'] },
+          efectos: { stats: { fama: 3, karma: 2 } },
+          resultado: 'Abres paso para los siguientes viajeros de la montaña.',
+        },
+      ],
+    },
+    {
+      id: 'hallazgoCueva',
+      titulo: 'Hallazgo en la cueva helada',
+      tipo: 'suerte',
+      texto: 'Entre los carámbanos del fondo de la cueva asoma un cofre antiguo medio cubierto de hielo.',
+      probabilidadBase: 0.45,
+      unaSolaVez: true,
+      condiciones: { zonas: ['montana'], puntos: ['cuevaHelada'] },
+      opciones: [
+        {
+          texto: 'Romper el hielo y recoger el contenido',
+          efectos: { darObjeto: 'pergaminoAntiguo', sumarFlags: { monedas: 6 } },
+          resultado: 'Rescatas un pergamino antiguo intacto y varias monedas de plata.',
+        },
+        {
+          texto: 'Dejarlo en paz y anotar dónde está',
+          efectos: { stats: { afinidadBosque: 3 } },
+          resultado: 'Prefieres no alterar lo que lleva siglos dormido en el hielo.',
+        },
+      ],
+    },
+    {
+      id: 'viajeroPerdidoMontana',
+      titulo: 'Viajero perdido en la nieve',
+      tipo: 'personal',
+      texto: 'Oyes una voz débil junto a un pino nevado: un caminante se ha desorientado y tiene las manos amoratadas.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { zonas: ['montana'] },
+      opciones: [
+        {
+          texto: 'Compartir provisiones y guiarle al refugio',
+          requisitos: { flags: { provisiones: { min: 1 } } },
+          motivo: 'Necesitas 1 provisión',
+          efectos: { sumarFlags: { provisiones: -1 }, stats: { karma: 5, fama: 3 }, tiempo: 1 },
+          resultado: 'Le acompañas hasta el calor del refugio; te lo agradece de corazón.',
+        },
+        {
+          texto: 'Señalarle el humo de las cabañas',
+          efectos: { stats: { karma: 1 } },
+          resultado: 'Le orientas hacia la luz del valle.',
+        },
+      ],
+    },
+    {
+      id: 'criaturaMontana',
+      titulo: 'Sombra blanca entre los riscos',
+      tipo: 'sobrenatural',
+      texto: 'Un ciervo enorme de cornamenta helada te observa desde lo alto de una peña sin parpadear. Sus pasos no dejan huella en la nieve.',
+      probabilidadBase: 0.4,
+      unaSolaVez: false,
+      condiciones: { zonas: ['montana'] },
+      opciones: [
+        {
+          texto: 'Inclinar la cabeza en silencio',
+          efectos: { stats: { afinidadBosque: 5 }, flags: { conocimiento_profeciaCeniza: true } },
+          resultado: 'La criatura exhala una nube tibia y desaparece entre la niebla. Sientes una certeza extraña sobre el valle.',
+        },
+        {
+          texto: 'Intentar acercarte deprisa',
+          efectos: { stats: { valentia: 2 } },
+          resultado: 'Apenas das dos pasos, el ciervo se desvanece en un remolino de escarcha.',
+        },
+      ],
+    },
+
+    /* ---------- Las Ruinas ---------- */
+    {
+      id: 'atracoRuinas',
+      titulo: 'Atraco entre los muros',
+      tipo: 'amenaza',
+      texto: 'Dos siluetas con pañuelos oscuros te cierran la esquina de la plaza rota: «Peaje de los Rotos, forastero».',
+      probabilidadBase: 0.5,
+      unaSolaVez: false,
+      condiciones: { zonas: ['ruinas'] },
+      opciones: [
+        {
+          texto: 'Pagar el peaje (3 monedas)',
+          requisitos: { flags: { monedas: { min: 3 } } },
+          motivo: 'Necesitas 3 monedas',
+          efectos: { sumarFlags: { monedas: -3 } },
+          resultado: 'Cogen las monedas y se apartan con una reverencia burlona.',
+        },
+        {
+          texto: 'Plantarles cara',
+          tirada: {
+            etiqueta: 'luchar', base: 0.45, stats: { valentia: 0.012 },
+            exito: { resultado: 'Los haces retroceder entre los escombros.', efectos: { stats: { valentia: 3 } } },
+            fallo: { resultado: 'Te derriban y se llevan parte de tu bolsa.', efectos: { flags: { herido: true }, sumarFlags: { monedas: -4 } } },
+          },
+        },
+      ],
+    },
+    {
+      id: 'emboscadaRuinas',
+      titulo: 'Emboscada en los túneles',
+      tipo: 'amenaza',
+      viaje: true,
+      texto: 'Al cruzar un tramo hundido caen piedras desde arriba y alguien intenta arrebatarte el morral.',
+      probabilidadBase: 0.5,
+      unaSolaVez: false,
+      condiciones: { zonas: ['ruinas'] },
+      opciones: [
+        {
+          texto: 'Escapar por un arco lateral',
+          tirada: {
+            etiqueta: 'huir', base: 0.55,
+            exito: { resultado: 'Te escurres entre columnas rotas antes de que bajen.', efectos: {} },
+            fallo: { resultado: 'Te golpeas contra un muro caído al salir.', efectos: { flags: { herido: true } } },
+          },
+        },
+        {
+          texto: 'Mostrar un salvoconducto o disfraz',
+          requisitos: { objetos: ['disfraz'] },
+          efectos: { gastarObjeto: 'disfraz' },
+          resultado: 'Creen que eres de los suyos y detienen la emboscada.',
+        },
+      ],
+    },
+    {
+      id: 'ajusteCuentasRuinas',
+      titulo: 'Ajuste de cuentas',
+      tipo: 'personal',
+      texto: 'Dos miembros de los Rotos discuten a gritos junto a la estatua caída por el reparto de un robo reciente.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { zonas: ['ruinas'] },
+      opciones: [
+        {
+          texto: 'Mediar para que repartan a medias',
+          efectos: { stats: { karma: 2, fama: 2 } },
+          resultado: 'Aceptan tu arbitraje a regañadientes y guardan los cuchillos.',
+        },
+        {
+          texto: 'Aprovechar la distracción para coger un fardo suelto',
+          efectos: { sumarFlags: { monedas: 4 }, stats: { karma: -3 } },
+          resultado: 'Te alejas con cuatro monedas sin que se den cuenta.',
+        },
+      ],
+    },
+    {
+      id: 'reclutamientoRotos',
+      titulo: 'La prueba de los Rotos',
+      tipo: 'personal',
+      actor: 'reinaldo',
+      texto: '{actor} te observa desde las sombras de la plaza rota: «Si quieres moverte tranquilo por las ruinas, demuestra que no trabajas para el alguacil».',
+      probabilidadBase: 0.45,
+      unaSolaVez: true,
+      condiciones: { zonas: ['ruinas'], personajes: { reinaldo: { estados: ['vivo'] } } },
+      opciones: [
+        {
+          texto: 'Aceptar llevar un paquete sellado al mercado negro',
+          efectos: { sumarFlags: { monedas: 5 }, stats: { karma: -2 } },
+          resultado: 'Entregas el paquete a Malcor y ganas cinco monedas y respeto en las ruinas.',
+        },
+        {
+          texto: 'Rechazar el encargo',
+          efectos: {},
+          resultado: 'Reinaldo asiente despacio: «Cada cual elige su calle».',
+        },
+      ],
+    },
+    {
+      id: 'redadaGuardiaRuinas',
+      titulo: 'Redada en el arco',
+      tipo: 'amenaza',
+      texto: 'Antorchas y silbatos de la guardia del Pueblo irrumpen por la entrada de las ruinas. Los puestos del mercado negro se recogen a toda prisa.',
+      probabilidadBase: 0.4,
+      unaSolaVez: false,
+      condiciones: { zonas: ['ruinas'] },
+      opciones: [
+        {
+          texto: 'Avisar a los del mercado negro para que escondan la mercancía',
+          efectos: { stats: { fama: 2 }, personajes: { reinaldo: { opinion: 10 }, malcor: { opinion: 8 } } },
+          resultado: 'Llegan a tiempo a los túneles y recuerdan que les cubriste la espalda.',
+        },
+        {
+          texto: 'Apartarte y dejar actuar a los guardias',
+          efectos: { reputacionBando: { pueblo: 5 } },
+          resultado: 'Los guardias registran la plaza vacía y se retiran sin incidentes.',
+        },
+      ],
+    },
+
+    /* ---------- El Bosque (sobrenaturales ligados al despertar) ---------- */
+    {
+      id: 'vocesRaices',
+      titulo: 'Voces entre las raíces',
+      tipo: 'sobrenatural',
+      texto: 'El suelo del bosque vibra con un murmullo profundo. Las raíces brillan con un pulso verdoso bajo tus botas.',
+      probabilidadBase: 0.5,
+      unaSolaVez: false,
+      condiciones: { zonas: ['bosque'] },
+      opciones: [
+        {
+          texto: 'Arrodillarte y escuchar el pulso del bosque',
+          efectos: { stats: { afinidadBosque: 5 } },
+          resultado: 'El zumbido se vuelve sereno, como una respiración lenta.',
+        },
+        {
+          texto: 'Apartarte deprisa del claro',
+          efectos: { stats: { valentia: -1 } },
+          resultado: 'Dejas atrás las luces verdes sin mirar atrás.',
+        },
+      ],
+    },
+    {
+      id: 'senderoLuminoso',
+      titulo: 'El sendero de luciérnagas',
+      tipo: 'sobrenatural',
+      texto: 'Una nube de luciérnagas dibuja un camino dorado entre los árboles antiguos, señalando hacia el claro.',
+      probabilidadBase: 0.45,
+      unaSolaVez: false,
+      condiciones: { zonas: ['bosque'], momentos: ['tarde', 'noche'] },
+      opciones: [
+        {
+          texto: 'Seguir las luces hasta donde llevan',
+          efectos: { stats: { afinidadBosque: 4 }, darObjeto: 'hierbas' },
+          resultado: 'Te guían hasta un brote de hierbas curativas intactas.',
+        },
+        {
+          texto: 'Quedarte en la senda principal',
+          efectos: {},
+          resultado: 'Prefieres no desviarte de noche.',
+        },
+      ],
+    },
+    {
+      id: 'suenoBosque',
+      titulo: 'Sueño del Bosque Callado',
+      tipo: 'historia',
+      prioritario: true,
+      unaSolaVez: true,
+      texto: 'Despiertas con el eco de un sueño nítido: viste raíces verdes extendiéndose hacia el desierto mientras dos banderas ardían en el centro.',
+      probabilidadBase: 0.6,
+      condiciones: { diaMin: 10 },
+      opciones: [
+        {
+          texto: 'Anotar la visión en tu diario',
+          efectos: { stats: { afinidadBosque: 3 }, flags: { conocimiento_profeciaCeniza: true } },
+          resultado: 'Comprendes que el destino del bosque y el de la guerra están atados.',
         },
       ],
     },

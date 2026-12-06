@@ -41,12 +41,28 @@ const DatosVida = (() => {
   const LUGARES = {
     // --- Pueblo ---
     plaza:         { nombre: 'la plaza del pueblo', zona: 'pueblo', x: 648, y: 1384, tipos: ['reunion', 'paseo'] },
-    posada:        { nombre: 'la posada del Cruce', zona: 'pueblo', x: 872, y: 1256, tipos: ['reunion', 'trabajo'] },
-    mercado:       { nombre: 'el mercado del pueblo', zona: 'pueblo', x: 776, y: 1448, tipos: ['trabajo', 'reunion', 'comercio'] },
+    posada:        { nombre: 'el Hotel del Cruce', zona: 'pueblo', x: 872, y: 1256, tipos: ['reunion', 'trabajo'] },
+    mercado:       { nombre: 'el mercado del pueblo', zona: 'pueblo', x: 824, y: 1480, tipos: ['trabajo', 'reunion', 'comercio'] },
     concejo:       { nombre: 'la casa del concejo', zona: 'pueblo', x: 648, y: 1176, tipos: ['trabajo'] },
-    taller:        { nombre: 'el taller del carretero', zona: 'pueblo', x: 440, y: 1336, tipos: ['trabajo'] },
+    templo:        { nombre: 'el templo del pueblo', zona: 'pueblo', x: 488, y: 1160, tipos: ['trabajo', 'reunion', 'paseo'] },
+    botica:        { nombre: 'la botica de Salvia', zona: 'pueblo', x: 504, y: 1256, tipos: ['trabajo', 'comercio'] },
+    herreria:      { nombre: 'la herrería', zona: 'pueblo', x: 328, y: 1304, tipos: ['trabajo', 'comercio'] },
+    panaderia:     { nombre: 'la panadería', zona: 'pueblo', x: 712, y: 1544, tipos: ['trabajo', 'comercio'] },
+    establo:       { nombre: 'el establo', zona: 'pueblo', x: 264, y: 1416, tipos: ['trabajo'] },
+    taller:        { nombre: 'el taller del carretero', zona: 'pueblo', x: 424, y: 1304, tipos: ['trabajo'] },
     huertos:       { nombre: 'los huertos del pueblo', zona: 'pueblo', x: 424, y: 1704, tipos: ['trabajo', 'paseo'] },
     puestoGuardia: { nombre: 'el puesto de guardia', zona: 'pueblo', x: 968, y: 1384, tipos: ['trabajo'] },
+    // Casas del pueblo
+    casaTejon:     { nombre: 'la casa Tejón', zona: 'pueblo', x: 504, y: 1512, tipos: [] },
+    casaNutria:    { nombre: 'la casa Nutria', zona: 'pueblo', x: 360, y: 1416, tipos: [] },
+    casaZorro:     { nombre: 'la casa Zorro', zona: 'pueblo', x: 424, y: 1512, tipos: [] },
+    casaGata:      { nombre: 'la casa Gata', zona: 'pueblo', x: 712, y: 1640, tipos: [] },
+    casaBruno:     { nombre: 'la casa del hermano Bruno', zona: 'pueblo', x: 408, y: 1160, tipos: [] },
+    casaHerminia:  { nombre: 'la casa de Herminia', zona: 'pueblo', x: 968, y: 1240, tipos: [] },
+    casaSalvia:    { nombre: 'la casa de Salvia', zona: 'pueblo', x: 440, y: 1416, tipos: [] },
+    casaMateo:     { nombre: 'la casa de Mateo', zona: 'pueblo', x: 584, y: 1512, tipos: [] },
+    casaAnselmo:   { nombre: 'la casa de Anselmo', zona: 'pueblo', x: 808, y: 1640, tipos: [] },
+    casaFermin:    { nombre: 'la casa de Fermín', zona: 'pueblo', x: 904, y: 1640, tipos: [] },
     // --- Bosque (el mapa de las fases 1-4, desplazado al centro) ---
     lindero:       { nombre: 'el lindero del oeste', zona: 'bosque', x: 1456, y: 1368, tipos: ['trabajo', 'paseo'] },
     aserradero:    { nombre: 'el claro del aserradero', zona: 'bosque', x: 1480, y: 1520, tipos: ['trabajo'] },
@@ -58,20 +74,36 @@ const DatosVida = (() => {
     sendaSur:      { nombre: 'la senda de las ruinas', zona: 'bosque', x: 2320, y: 1580, tipos: ['paseo'] },
     estanque:      { nombre: 'la orilla del estanque', zona: 'bosque', x: 2560, y: 1576, tipos: ['paseo'] },
     encrucijada:   { nombre: 'la encrucijada del este', zona: 'bosque', x: 2664, y: 1380, tipos: ['paseo', 'trabajo'] },
-    // --- Desierto ---
+    // --- Desierto y Aldea del Oasis ---
     oasis:         { nombre: 'el oasis', zona: 'desierto', x: 3432, y: 1608, tipos: ['reunion', 'paseo'] },
     caravasar:     { nombre: 'el caravasar', zona: 'desierto', x: 3224, y: 1688, tipos: ['trabajo', 'reunion', 'comercio'] },
+    tiendaJefa:    { nombre: 'la tienda de la jefa', zona: 'desierto', x: 3424, y: 1424, tipos: ['trabajo', 'reunion'] },
+    cuartelOasis:  { nombre: 'el cuartel del Oasis', zona: 'desierto', x: 3264, y: 1552, tipos: ['trabajo'] },
+    almacenAgua:   { nombre: 'el almacén de agua', zona: 'desierto', x: 3568, y: 1536, tipos: ['trabajo'] },
+    pozoOasis:     { nombre: 'el pozo central del Oasis', zona: 'desierto', x: 3376, y: 1648, tipos: ['reunion', 'paseo'] },
+    mercadoOasis:  { nombre: 'el mercado de caravanas', zona: 'desierto', x: 3344, y: 1616, tipos: ['trabajo', 'reunion', 'comercio'] },
+    huertosOasis:  { nombre: 'los huertos del Oasis', zona: 'desierto', x: 3552, y: 1664, tipos: ['trabajo', 'paseo'] },
+    casaAdobe1:    { nombre: 'la casa del Agua', zona: 'desierto', x: 3584, y: 1584, tipos: [] },
+    casaAdobe2:    { nombre: 'la casa del Comercio', zona: 'desierto', x: 3632, y: 1504, tipos: [] },
+    casaAdobe3:    { nombre: 'la casa del Sabio', zona: 'desierto', x: 3504, y: 1440, tipos: [] },
+    casaAdobe4:    { nombre: 'el puesto del vigía', zona: 'desierto', x: 3296, y: 1712, tipos: [] },
     dunasAltas:    { nombre: 'las dunas altas', zona: 'desierto', x: 3784, y: 1288, tipos: ['trabajo', 'paseo'] },
     ruinasArena:   { nombre: 'las ruinas de arena', zona: 'desierto', x: 3752, y: 2104, tipos: ['paseo', 'trabajo'] },
     pozoSeco:      { nombre: 'el pozo seco', zona: 'desierto', x: 3144, y: 1976, tipos: ['escondite'] },
     // --- Montaña ---
     refugio:       { nombre: 'el refugio de la montaña', zona: 'montana', x: 1960, y: 376, tipos: ['reunion', 'trabajo'] },
+    cabanaMontana1:{ nombre: 'la cabaña del valle helado', zona: 'montana', x: 1872, y: 384, tipos: [] },
+    cabanaMontana2:{ nombre: 'la cabaña del paso', zona: 'montana', x: 2016, y: 400, tipos: [] },
+    santuario:     { nombre: 'el santuario antiguo', zona: 'montana', x: 2112, y: 240, tipos: ['trabajo', 'reunion'] },
     cueva:         { nombre: 'la cueva helada', zona: 'montana', x: 2440, y: 360, tipos: ['trabajo', 'escondite'] },
     lagoHelado:    { nombre: 'el lago helado', zona: 'montana', x: 1672, y: 520, tipos: ['paseo', 'trabajo'] },
     pasoNorte:     { nombre: 'el paso del norte', zona: 'montana', x: 1192, y: 664, tipos: ['paseo', 'trabajo'] },
     // --- Ruinas ---
     puertaRuinas:  { nombre: 'la puerta de las ruinas', zona: 'ruinas', x: 2232, y: 2360, tipos: ['trabajo'] },
     plazaRota:     { nombre: 'la plaza rota', zona: 'ruinas', x: 2056, y: 2600, tipos: ['reunion', 'paseo', 'comercio'] },
+    mercadoNegro:  { nombre: 'el mercado negro', zona: 'ruinas', x: 2048, y: 2592, tipos: ['trabajo', 'reunion', 'comercio'] },
+    tuneles:       { nombre: 'los túneles caídos', zona: 'ruinas', x: 1792, y: 2752, tipos: ['escondite', 'trabajo'] },
+    guaridaRotos:  { nombre: 'la guarida de los Rotos', zona: 'ruinas', x: 1384, y: 2864, tipos: ['escondite', 'reunion'] },
     escondrijo:    { nombre: 'el escondrijo', zona: 'ruinas', x: 1352, y: 2888, tipos: ['escondite', 'trabajo'] },
     torreCaida:    { nombre: 'la torre caída', zona: 'ruinas', x: 2824, y: 2744, tipos: ['trabajo', 'paseo'] },
     biblioteca:    { nombre: 'la biblioteca hundida', zona: 'ruinas', x: 1608, y: 2728, tipos: ['paseo', 'escondite'] },
@@ -113,6 +145,39 @@ const DatosVida = (() => {
     minero:         { manana: 'trabajo', tarde: 'trabajo', noche: 'reunion', trabajo: 'cueva', reunion: 'refugio', monedas: 7, sueldo: [1, 3] },
     saqueador:      { manana: 'casa', tarde: 'trabajo', noche: 'trabajo', trabajo: 'torreCaida', reunion: 'plazaRota', monedas: 9, sueldo: [0, 4] },
     contrabandista: { manana: 'casa', tarde: 'trabajo', noche: 'trabajo', trabajo: 'plazaRota', reunion: 'plazaRota', monedas: 18, sueldo: [2, 4], comercia: true },
+    // Fase 6A: oficios y etapas del Pueblo
+    nino:           { manana: 'trabajo', tarde: 'paseo', noche: 'casa', trabajo: 'templo', reunion: 'plaza', monedas: 1, sueldo: [0, 0] },
+    anciano:        { manana: 'paseo', tarde: 'reunion', noche: 'casa', trabajo: 'casa', reunion: 'plaza', monedas: 7, sueldo: [0, 1] },
+    secretario:     { manana: 'trabajo', tarde: 'trabajo', noche: 'reunion', trabajo: 'concejo', reunion: 'posada', monedas: 13, sueldo: [2, 3] },
+    herrero:        { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'herreria', reunion: 'posada', monedas: 14, sueldo: [2, 4], comercia: true },
+    boticaria:      { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'botica', reunion: 'plaza', monedas: 12, sueldo: [2, 3], comercia: true },
+    panadero:       { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'panaderia', reunion: 'posada', monedas: 12, sueldo: [2, 3], comercia: true },
+    camarero:       { manana: 'casa', tarde: 'trabajo', noche: 'trabajo', trabajo: 'posada', reunion: 'posada', monedas: 7, sueldo: [1, 2] },
+    guiaEspiritual: { manana: 'trabajo', tarde: 'paseo', noche: 'casa', trabajo: 'templo', reunion: 'templo', monedas: 5, sueldo: [0, 1] },
+    // Fase 6B: oficios de la Aldea del Oasis
+    jefaOasis:      { manana: 'trabajo', tarde: 'trabajo', noche: 'reunion', trabajo: 'tiendaJefa', reunion: 'pozoOasis', monedas: 16, sueldo: [2, 4] },
+    guerreroOasis:  { manana: 'trabajo', tarde: 'vigilar', noche: 'reunion', trabajo: 'cuartelOasis', reunion: 'pozoOasis', monedas: 10, sueldo: [2, 3] },
+    aguadora:       { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'almacenAgua', reunion: 'pozoOasis', monedas: 8, sueldo: [1, 3] },
+    curanderaOasis: { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'casaAdobe1', reunion: 'pozoOasis', monedas: 9, sueldo: [1, 3], comercia: true },
+    armeroOasis:    { manana: 'trabajo', tarde: 'trabajo', noche: 'reunion', trabajo: 'cuartelOasis', reunion: 'mercadoOasis', monedas: 15, sueldo: [2, 4], comercia: true },
+    ancianoOasis:   { manana: 'paseo', tarde: 'reunion', noche: 'casa', trabajo: 'pozoOasis', reunion: 'pozoOasis', monedas: 7, sueldo: [0, 1] },
+    ninoOasis:      { manana: 'paseo', tarde: 'reunion', noche: 'casa', trabajo: 'pozoOasis', reunion: 'pozoOasis', monedas: 1, sueldo: [0, 0] },
+    hortelana:      { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'huertosOasis', reunion: 'pozoOasis', monedas: 7, sueldo: [1, 2], comercia: true },
+    vigiaOasis:     { manana: 'vigilar', tarde: 'trabajo', noche: 'reunion', trabajo: 'cuartelOasis', reunion: 'caravasar', monedas: 9, sueldo: [1, 2] },
+    // Fase 6C: Montaña Nevada, Ruinas y Bosque
+    guardianaMontana: { manana: 'trabajo', tarde: 'vigilar', noche: 'casa', trabajo: 'santuario', reunion: 'santuario', monedas: 8, sueldo: [1, 2] },
+    mercenario:       { manana: 'paseo', tarde: 'trabajo', noche: 'reunion', trabajo: 'refugio', reunion: 'refugio', monedas: 14, sueldo: [1, 3] },
+    pastor:           { manana: 'trabajo', tarde: 'paseo', noche: 'casa', trabajo: 'pasoNorte', reunion: 'refugio', monedas: 6, sueldo: [1, 2], comercia: true },
+    observador:       { manana: 'casa', tarde: 'trabajo', noche: 'trabajo', trabajo: 'santuario', reunion: 'santuario', monedas: 7, sueldo: [1, 2] },
+    guardabosques:    { manana: 'vigilar', tarde: 'trabajo', noche: 'casa', trabajo: 'claro', reunion: 'claro', monedas: 8, sueldo: [1, 2] },
+    hechicera:        { manana: 'casa', tarde: 'paseo', noche: 'trabajo', trabajo: 'circulo', reunion: 'claro', monedas: 5, sueldo: [0, 1] },
+    osoViejo:         { manana: 'paseo', tarde: 'casa', noche: 'casa', trabajo: 'lago', reunion: 'lago', monedas: 2, sueldo: [0, 0] },
+    liderRotos:       { manana: 'casa', tarde: 'trabajo', noche: 'reunion', trabajo: 'guaridaRotos', reunion: 'plazaRota', monedas: 16, sueldo: [2, 4] },
+    traficante:       { manana: 'casa', tarde: 'trabajo', noche: 'trabajo', trabajo: 'mercadoNegro', reunion: 'mercadoNegro', monedas: 22, sueldo: [3, 5], comercia: true },
+    falsificador:     { manana: 'casa', tarde: 'trabajo', noche: 'reunion', trabajo: 'mercadoNegro', reunion: 'plazaRota', monedas: 13, sueldo: [2, 3], comercia: true },
+    curanderoClandestino: { manana: 'casa', tarde: 'trabajo', noche: 'trabajo', trabajo: 'tuneles', reunion: 'mercadoNegro', monedas: 11, sueldo: [2, 3], comercia: true },
+    carterista:       { manana: 'paseo', tarde: 'trabajo', noche: 'reunion', trabajo: 'plazaRota', reunion: 'guaridaRotos', monedas: 6, sueldo: [1, 3] },
+    chivato:          { manana: 'paseo', tarde: 'paseo', noche: 'reunion', trabajo: 'puertaRuinas', reunion: 'plazaRota', monedas: 8, sueldo: [1, 2] },
   };
   const RUTINA_POR_DEFECTO = 'campesino';
 
@@ -853,6 +918,59 @@ const DatosVida = (() => {
       ],
       intervencion: { ayudarA: null, ayudarB: null, mediar: 'Denunciar el soborno en voz alta', aprovecharse: 'Pedirle a {a} que te soborne a ti también' },
     },
+
+    /* ---------- Fase 6B: mini eventos de guerra ---------- */
+    {
+      id: 'discusionGuerra', nombre: 'Discusión por la guerra', categoria: 'conflicto', intervenible: true, soloAdultos: true,
+      inicio: '{a} y {b} discuten acaloradamente sobre la guerra en {lugar}.',
+      condiciones: { relacion: { max: 30 } },
+      probabilidad: { base: 0.04, max: 0.25, emocionesA: { rabia: 0.002 } },
+      resultados: [
+        { id: 'acalorada', peso: 2,
+          texto: '{a} y {b} se reprochan quién tiene la culpa del conflicto en {lugar} y se separan enfadad{oa}s.',
+          consecuencias: {
+            a: { emociones: { rabia: 10 }, relaciones: { b: -10 } },
+            b: { emociones: { rabia: 10 }, relaciones: { a: -10 } },
+            sucesos: [{ tipo: 'desaire', autor: 'a', objetivo: 'b', gravedad: 0.2 }],
+          } },
+        { id: 'reflexion', peso: 1,
+          texto: 'Después de levantar la voz, {a} y {b} admiten que nadie quiere ver arder el bosque.',
+          consecuencias: {
+            a: { emociones: { rabia: -8, tristeza: 5 } },
+            b: { emociones: { rabia: -8, tristeza: 5 } },
+          } },
+      ],
+      intervencion: { ayudarA: 'Dar la razón a {a}', ayudarB: 'Dar la razón a {b}', mediar: 'Recordarles lo que cuesta una guerra', aprovecharse: null },
+    },
+    {
+      id: 'reclutamientoVecino', nombre: 'Llamamiento a filas', categoria: 'cargo', intervenible: false, soloAdultos: true,
+      condiciones: { a: { autoridad: true } },
+      probabilidad: { base: 0.03, max: 0.2, rasgosA: { lealtad: 0.05 } },
+      resultados: [
+        { id: 'acepta', peso: 1,
+          texto: '{a} pide a {b} que arrime el hombro por la defensa de su gente en {lugar}.',
+          consecuencias: {
+            a: { relaciones: { b: 6 } },
+            b: { emociones: { miedo: 8, rabia: 5 }, relaciones: { a: 4 } },
+          } },
+      ],
+    },
+    {
+      id: 'espionajeSospechoso', nombre: 'Sospechas de espionaje', categoria: 'conflicto', intervenible: true, soloAdultos: true,
+      inicio: '{a} acusa a {b} de andar merodeando y haciendo demasiadas preguntas en {lugar}.',
+      condiciones: { a: { emociones: { miedo: { min: 35 } } } },
+      probabilidad: { base: 0.025, max: 0.18, emocionesA: { miedo: 0.002 } },
+      resultados: [
+        { id: 'sospecha', peso: 2,
+          texto: '{a} acusa en voz alta a {b} de pasar información al otro bando.',
+          consecuencias: {
+            a: { emociones: { miedo: 8 }, relaciones: { b: -15 } },
+            b: { emociones: { rabia: 12 }, relaciones: { a: -15 } },
+            sucesos: [{ tipo: 'acusacion', autor: 'a', objetivo: 'b', gravedad: 0.35 }],
+          } },
+      ],
+      intervencion: { ayudarA: 'Apoyar la sospecha de {a}', ayudarB: 'Defender a {b}', aprovecharse: null },
+    },
   ];
 
   /* -------------------------------------------------------------------
@@ -924,6 +1042,18 @@ const DatosVida = (() => {
       nombre: { m: 'alguacil', f: 'alguacila' }, titulo: 'el puesto de alguacil', lugar: 'puestoGuardia', autoridad: true,
       aptitud: { valentia: 1, lealtad: 0.9, sociabilidad: 0.3 },
       ambicion: { valentia: 0.4, rencor: 0.3, codicia: 0.2 },
+    },
+    // Fase 6B: liderazgo de la Aldea del Oasis
+    jefaOasis: {
+      nombre: { m: 'jefe del Oasis', f: 'jefa del Oasis' }, titulo: 'el liderazgo del Oasis', lugar: 'tiendaJefa', autoridad: true,
+      aptitud: { lealtad: 1, valentia: 0.9, sociabilidad: 0.6 },
+      ambicion: { valentia: 0.5, codicia: 0.3 },
+    },
+    // Fase 6C: liderazgo de los Rotos en las Ruinas
+    liderRotos: {
+      nombre: { m: 'líder de los Rotos', f: 'líder de los Rotos' }, titulo: 'el mando de los Rotos', lugar: 'guaridaRotos', autoridad: false,
+      aptitud: { valentia: 1, codicia: 0.6, rencor: 0.5 },
+      ambicion: { codicia: 0.7, valentia: 0.6 },
     },
   };
 
