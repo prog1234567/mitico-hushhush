@@ -520,11 +520,20 @@ const Jugador = (() => {
   /** Dibuja al personaje en el mundo (lo llama Mundo.dibujar, ordenado por Y). */
   function dibujar(g, cx, cy) {
     const sx = Math.round(estado.x - cx), sy = Math.round(estado.y - cy);
+    // Dentro de un edificio no se le ve (ha cruzado la puerta)
+    const dentro = typeof Edificios !== 'undefined' ? Edificios.alfaJugador() : 1;
+    if (dentro <= 0.01) return;
     g.fillStyle = 'rgba(10, 20, 15, 0.32)';
     g.beginPath();
     g.ellipse(sx, sy, 6, 2.5, 0, 0, Util.TAU);
     g.fill();
-    dibujarEn(g, estado.apariencia, estado.dir, estado.frame, sx, sy);
+    // Pose de una escena (escenas.js): gesto, giro, caída…
+    const pose = typeof Escenas !== 'undefined' ? Escenas.pose('jugador') : null;
+    if (pose || dentro < 1) {
+      Escenas.dibujarCuerpo(g, estado.apariencia, (pose && pose.dir) || estado.dir, pose && pose.frame != null && !estado.moviendo ? pose.frame : estado.frame, sx, sy, pose, dentro);
+    } else {
+      dibujarEn(g, estado.apariencia, estado.dir, estado.frame, sx, sy);
+    }
   }
 
   /* Entidad que el mundo ordena junto a árboles y otros objetos */

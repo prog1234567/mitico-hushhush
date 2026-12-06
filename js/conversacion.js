@@ -280,7 +280,7 @@ const Conversacion = (() => {
       banda: () => ({ submenu: 'banda' }),
       acciones: () => ({ submenu: 'acciones' }),
     })[accion](id, lugar);
-    return Object.assign({ titulo: titulo(id), tipoNombre: TIPO.nombre, tipoColor: TIPO.color, cambios: [] }, r);
+    return Object.assign({ titulo: titulo(id), tipoNombre: TIPO.nombre, tipoColor: TIPO.color, cambios: [], accion }, r);
   }
 
   function saludar(id) {

@@ -163,7 +163,11 @@ const Hotel = (() => {
   Estado.alPasarMomento(alPasarMomento);
 
   /** Menú interactivo de gestión del Hotel (alquilar, cofre, dormir). */
-  async function abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, gen, atendidoPorId = null) {
+  /**
+   * @param {Function} [dormirHastaAmanecer] (gen) → Promise: dormir de verdad
+   *   (refugio.js: fundido, hasta el amanecer, cura). Si no se da, se pasa un momento.
+   */
+  async function abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, gen, atendidoPorId = null, dormirHastaAmanecer = null) {
     let aviso = tieneHabitacion()
       ? `Tienes habitación alquilada hasta el día ${datos().alquiladaHastaDia} (cofre: ${datos().cofre.length}/${C().capacidadCofre}).`
       : `No tienes habitación alquilada ahora. Precio por noche: ${precio(atendidoPorId)} monedas.`;
@@ -172,17 +176,30 @@ const Hotel = (() => {
       const tiene = tieneHabitacion();
       const trato = comprobarTrato(atendidoPorId);
       const filas = [];
+      const tarde = Estado.partida.momento !== 'manana';
+      // Correcciones: lo importante, arriba y claro
+      if (dormirHastaAmanecer && tiene) {
+        filas.push({ texto: 'Dormir hasta el amanecer (cura heridas)', motivo: '', dormirYa: true });
+      } else if (dormirHastaAmanecer) {
+        filas.push({
+          texto: `Pagar solo esta noche y dormir hasta el amanecer (${trato.ok ? trato.precio + (trato.deuda || 0) : '?'} monedas)`,
+          motivo: !trato.ok ? trato.motivo : Inventario.monedas() < (trato.deuda + trato.precio) ? 'No te llegan las monedas' : '',
+          dormirYa: true, destacar: tarde,
+        });
+      }
       filas.push({
         texto: tiene ? `Ampliar estancia 1 noche (${trato.ok ? trato.precio : '?'} monedas)` : `Alquilar habitación 1 noche (${trato.ok ? trato.precio : '?'} monedas)`,
         motivo: !trato.ok ? trato.motivo : Inventario.monedas() < (trato.deuda + trato.precio) ? 'No te llegan las monedas' : '',
         hacer: () => alquilar(1, atendidoPorId).texto,
       });
-      if (tiene) {
+      if (tiene && !dormirHastaAmanecer) {
         filas.push({
           texto: 'Dormir en tu habitación (pasa el tiempo y cura heridas)',
           motivo: '',
           dormir: true,
         });
+      }
+      if (tiene) {
         filas.push({
           texto: `Abrir cofre de la habitación (${h.cofre.length}/${C().capacidadCofre})`,
           motivo: '',
@@ -197,6 +214,11 @@ const Hotel = (() => {
       }), gen);
       const elegido = filas[i];
       if (!elegido) return aviso;
+      if (elegido.dormirYa) {
+        Dialogo.cerrarVentana();
+        await dormirHastaAmanecer(gen);
+        return null;
+      }
       if (elegido.dormir) {
         const curado = !!Estado.partida.flags.herido;
         Estado.aplicarEfectos({ flags: { herido: false } });

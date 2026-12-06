@@ -515,7 +515,10 @@ const Encuentros = (() => {
     Director.registrarEvento(ev, mortal);
     Vida.anotarCronica({ enc, texto, sucesos: ctx.sucesos, visto: !!opciones.visto, mortal });
     if (opciones.visto) Habitantes.senalar(Object.values(enc.roles).filter(Boolean), ev.categoria);
-    return { texto, resultado: res ? res.id : null, mortal };
+    const salida = { texto, resultado: res ? res.id : null, mortal };
+    // Correcciones: si pasa cerca del jugador, se ve (gestos, iconos, testigos)
+    if (typeof Escenas !== 'undefined') Escenas.encuentro(enc, ev, salida);
+    return salida;
   }
 
   /* =================================================================

@@ -70,7 +70,7 @@ const DatosBiomas = (() => {
     },
     pueblo: {
       nombre: 'El Pueblo', enFrase: 'el pueblo',
-      descripcion: 'Casas, plaza, posada y mercado. Aquí hay ley.',
+      descripcion: 'Robledo: casas, plaza, el Hotel del Cruce y mercado. Aquí hay ley.',
       paleta: {
         suelo: ['#5d8a3c', '#6c9844', '#7ba64c', '#8bb257', '#9ebf66'],
         camino: ['#9a7a52', '#a98a5e', '#b89a6c', '#c6a97b'], bordeCamino: '#7a5c3a',
@@ -88,7 +88,7 @@ const DatosBiomas = (() => {
     },
     desierto: {
       nombre: 'El Desierto', enFrase: 'el desierto',
-      descripcion: 'Dunas, rocas y un oasis. El sol no perdona.',
+      descripcion: 'Dunas, rocas y el oasis de Qasira. El sol no perdona.',
       paleta: {
         suelo: ['#c38f4e', '#d29f5b', '#ddb069', '#e7c07c', '#f0d095'],
         camino: ['#b48a58', '#c39a66', '#d0aa76'], bordeCamino: '#9c7648',
@@ -324,6 +324,20 @@ const DatosBiomas = (() => {
     { sprite: 'camello', variante: 0, x: 217, y: 103 },
     { sprite: 'atalaya', x: 184, y: 86 },
     { sprite: 'atalaya', x: 196, y: 90 },
+    // Fase de correcciones: Qasira crece (más casas, posada de caravanas y arco de entrada)
+    { sprite: 'posadaOasis', x: 197, y: 97 },
+    { sprite: 'arcoOasis', x: 190, y: 90 },
+    { sprite: 'casaAdobe', variante: 1, x: 232, y: 96 },
+    { sprite: 'casaAdobe', variante: 2, x: 231, y: 102 },
+    { sprite: 'casaAdobe', variante: 0, x: 214, y: 110 },
+    { sprite: 'casaAdobe', variante: 2, x: 208, y: 112 },
+    { sprite: 'palmeraMaceta', x: 205, y: 104 },
+    { sprite: 'palmeraMaceta', x: 217, y: 99 },
+    // Carteles del camino real (Robledo ← → Qasira) y portal de Robledo
+    { sprite: 'portalRobledo', x: 67, y: 84 },
+    { sprite: 'cartel', variante: 0, x: 72, y: 82 },
+    { sprite: 'cartel', variante: 1, x: 101, y: 83 },
+    { sprite: 'cartel', variante: 2, x: 184, y: 90 },
     { sprite: 'garita', x: 140, y: 84 },
     { sprite: 'columna', x: 231, y: 128 },
     { sprite: 'columnaRota', x: 237, y: 129 },
@@ -400,7 +414,8 @@ const DatosBiomas = (() => {
     { nombre: 'Concejo', x: 640, y: 1120, tipo: 'lugar' },
     { nombre: 'Huertos', x: 380, y: 1740, tipo: 'lugar' },
     { nombre: 'Oasis', x: 3432, y: 1480, tipo: 'lugar' },
-    { nombre: 'Aldea del Oasis', x: 3424, y: 1360, tipo: 'lugar' },
+    { nombre: 'Posada de las Caravanas', x: 3150, y: 1500, tipo: 'lugar' },
+    { nombre: 'Camino real', x: 2240, y: 1290, tipo: 'lugar' },
     { nombre: 'Tienda de la Jefa', x: 3424, y: 1392, tipo: 'lugar' },
     { nombre: 'Cuartel del Oasis', x: 3264, y: 1520, tipo: 'lugar' },
     { nombre: 'Almacén de agua', x: 3568, y: 1504, tipo: 'lugar' },

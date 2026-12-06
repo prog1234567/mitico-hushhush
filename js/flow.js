@@ -143,8 +143,10 @@ const Flujo = (() => {
     const nuevas = Vida.noticiasNuevas();
     if (nuevas) Avisos.mostrar(`Noticias del día: ${nuevas} ${nuevas === 1 ? 'novedad' : 'novedades'} en tu diario`);
 
-    // Lo que pase al amanecer ocurre donde está el jugador (para los testigos)
-    const prob = Motor.probabilidadInicioDia() * (opciones.hotel ? ConfigMundo.hotel.factorEventoNoche : 1);
+    // Lo que pase al amanecer ocurre donde está el jugador (para los testigos).
+    // Tras dormir a cubierto, el amanecer trae menos sobresaltos.
+    const factor = opciones.refugio ? ConfigMundo.refugio.factorAmanecer : opciones.hotel ? ConfigMundo.hotel.factorEventoNoche : 1;
+    const prob = Motor.probabilidadInicioDia() * factor;
     const ctx = { origen: 'dia', zona: null, x: Jugador.x, y: Jugador.y, probabilidad: prob };
     Viaje.actualizarHUD();
     const ev = Motor.sortearEvento(ctx);
@@ -207,10 +209,22 @@ const Flujo = (() => {
     if (r.terminada) { await mostrarFinal(gen); return; }
     await atenderJusticia(gen);
     if (p.terminada) return;
+    // Correcciones: la noche a la intemperie es peligrosa (eventos nocturnos)
+    const noche = typeof Refugio !== 'undefined' ? Refugio.contextoNoche(antes, r, opciones) : null;
+    if (noche) {
+      const ev = Motor.sortearEvento(noche);
+      guardar();
+      if (ev) {
+        Avisos.mostrar('Algo se mueve en la oscuridad…', 'noche');
+        await ejecutarEvento(ev, 0, noche, gen);
+        if (p.terminada) return;
+      }
+    }
     if (r.diasPasados > 0) { await empezarDia(gen, opciones); return; }
     if (p.momento !== antes) {
       if (p.momento === 'noche') Avisos.mostrar('Ha empezado la noche', 'noche');
       else Avisos.mostrar('El sol empieza a bajar: es por la tarde', 'dia');
+      if (typeof Refugio !== 'undefined') Refugio.avisar(antes);
     }
   }
 
@@ -224,6 +238,8 @@ const Flujo = (() => {
     const enc = Vida.intervencionPendiente();
     if (!enc) return;
     Avisos.mostrar('Algo pasa cerca de ti…');
+    // Correcciones: se les ve encararse antes de que decidas
+    if (typeof Escenas !== 'undefined') Escenas.encuentro(enc, Encuentros.porId(enc.evento), null);
     await pausa(ConfigMundo.intervencion.esperaMs, gen);
     const indice = await esperar(Dialogo.mostrarEvento(Encuentros.vistaIntervencion(enc)), gen);
     const res = Encuentros.intervenir(enc, indice);
@@ -259,6 +275,11 @@ const Flujo = (() => {
     const res = Justicia.responder(indice);
     actualizarVista();
     guardar();
+    // Correcciones: un arresto se ve (te sujetan y te llevan)
+    if (res.carcel && typeof Escenas !== 'undefined') {
+      Dialogo.cerrarVentana();
+      await Escenas.reproducir({ animacion: 'arresto', actor: quien, objetivo: 'jugador', resultado: 'exito' });
+    }
     await esperar(Dialogo.mostrarResultado(res), gen);
     Dialogo.cerrarVentana();
     if (Estado.partida.terminada) { await mostrarFinal(gen); return; }
@@ -293,10 +314,14 @@ const Flujo = (() => {
         if (k == null || k >= o.lista.length) continue;
         inst = o.lista[k];
       }
+      const monedasAntes = Inventario.monedas();
       const res = Acciones.intentar(accion, id, inst);
       Estado.partida.tiempoPendiente = res.tiempo;
       actualizarVista();
       guardar();
+      // Correcciones: la acción se ve en el mapa antes del resultado
+      Dialogo.cerrarVentana();
+      await escenaJugador(DatosEscenas.ACCION[accion], id, res, monedasAntes);
       await esperar(Dialogo.mostrarResultado(res), gen);
       Dialogo.cerrarVentana();
       if (Estado.partida.terminada) { await mostrarFinal(gen); return true; }
@@ -304,6 +329,27 @@ const Flujo = (() => {
       else await atenderJusticia(gen);
       return true;
     }
+  }
+
+  /**
+   * Correcciones: reproduce en el mapa lo que el jugador acaba de hacer a
+   * alguien (escenas.js). La tirada ya está resuelta; aquí solo se enseña.
+   */
+  async function escenaJugador(animacion, id, res, monedasAntes = null) {
+    if (!animacion || typeof Escenas === 'undefined') return;
+    const st = Mente.estado(id);
+    let resultado = res && res.exito != null ? (res.exito ? 'exito' : 'fallo') : 'neutro';
+    if (st && st.estado === 'muerto' && res && res.exito) resultado = 'muerte';
+    const textos = [];
+    if (monedasAntes != null) {
+      const dif = Inventario.monedas() - monedasAntes;
+      if (dif) textos.push({ en: 'actor', texto: `${dif > 0 ? '+' : '−'}${Math.abs(dif)} monedas`, color: dif > 0 ? '#ffd84a' : '#e9b85c' });
+    }
+    await Escenas.reproducir({
+      animacion, actor: 'jugador', objetivo: id, resultado, textos,
+      probabilidad: res && Number.isFinite(res.probabilidad) ? res.probabilidad : null,
+    });
+    if (res && res.descubierto) Escenas.icono('jugador', 'exclamacion');
   }
 
   /** Comprar, vender o regalar. @returns {string} lo último que ha pasado */
@@ -330,7 +376,15 @@ const Flujo = (() => {
         texto: `${aviso}\nTus monedas: ${Inventario.monedas()}`, opciones,
       }), gen);
       if (!filas[i]) return aviso;
+      const antes = Inventario.monedas();
       aviso = filas[i].hacer();
+      // Correcciones: el trato se ve (monedas que cambian de manos, un corazón al regalar)
+      if (typeof Escenas !== 'undefined') {
+        const dif = Inventario.monedas() - antes;
+        if (dif) Escenas.flotante(Jugador.x, Jugador.y - 30, `${dif > 0 ? '+' : '−'}${Math.abs(dif)} monedas`, dif > 0 ? '#ffd84a' : '#e9b85c');
+        if (modo === 'regalo') Escenas.icono(id, 'corazon');
+        else if (dif) Escenas.icono(id, 'moneda');
+      }
       actualizarVista();
       guardar();
     }
@@ -369,7 +423,7 @@ const Flujo = (() => {
   /** Submenú de guerra en conversación (fase 6B). */
   async function menuGuerra(id, gen) {
     if (typeof Guerra === 'undefined') return 'No hay asuntos de guerra.';
-    let aviso = 'Asuntos de la guerra entre el Pueblo y el Oasis.';
+    let aviso = 'Asuntos de la guerra entre Robledo (el Pueblo) y Qasira (el Oasis).';
     for (;;) {
       const ops = Guerra.opcionesConversacion(id);
       const opciones = ops.map((o, indice) => ({
@@ -401,7 +455,7 @@ const Flujo = (() => {
   function visitarPunto(punto) {
     secuencia(async (gen) => {
       if (punto.id === 'hotelPueblo' && typeof Hotel !== 'undefined') {
-        await Hotel.abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, gen);
+        await Hotel.abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, gen, null, (g) => Refugio.dormir('hotel', contextoFlujo(g), { edificio: 'hotel' }));
         return;
       }
       if (punto.id === 'espirituBosque' && typeof Espiritu !== 'undefined') {
@@ -544,27 +598,38 @@ const Flujo = (() => {
    * o despedirse).
    */
   function hablarCon(id) {
-    secuencia(async (gen) => {
+    secuencia((gen) => conversar(id, gen));
+  }
+
+  /** La conversación en sí (también desde la puerta de una casa, dentro de otra secuencia). */
+  async function conversar(id, gen) {
+    {
       const p = Estado.partida;
       const st = Mente.estado(id);
       if (!st || st.estado !== 'vivo') {
         UI.mostrarAviso(`${Mente.nombre(id)} ya no está aquí.`);
         return;
       }
-      const u = st.ubicacion;
+      const u = Habitantes.dondeEsta(id) || st.ubicacion;
       Jugador.mirarHacia(u.x, u.y);
-      const lugar = { zona: u.zona, x: u.x, y: u.y };
+      const lugar = { zona: st.ubicacion.zona, x: u.x, y: u.y };
 
       let texto = Conversacion.acogida(id);
       for (;;) {
         const indice = await esperar(Dialogo.mostrarEvento(Conversacion.vista(id, texto)), gen);
         const r = Conversacion.responder(id, indice, lugar);
+        // Correcciones: se ve el gesto (hablar, ayudar, amenazar…) en el mapa
+        const anim = typeof DatosEscenas !== 'undefined' ? DatosEscenas.CONVERSACION[r.accion] : null;
+        if (anim && !r.submenu) {
+          if (r.fin && !r.cerrar) { Dialogo.cerrarVentana(); await escenaJugador(anim, id, r); }
+          else Escenas.reproducir({ animacion: anim, actor: 'jugador', objetivo: id, resultado: r.exito == null ? 'neutro' : r.exito ? 'exito' : 'fallo' });
+        }
         if (r.submenu === 'acciones') {
           if (await menuAcciones(id, 'vivo', gen)) { Dialogo.cerrarVentana(); return; }
           continue;
         }
         if (r.submenu === 'hotel' && typeof Hotel !== 'undefined') {
-          const msg = await Hotel.abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, gen, id);
+          const msg = await Hotel.abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, gen, id, (g) => Refugio.dormir('hotel', contextoFlujo(g), { edificio: 'hotel' }));
           if (msg === null) return;
           texto = msg;
           continue;
@@ -589,6 +654,77 @@ const Flujo = (() => {
         await esperar(Dialogo.mostrarResultado(r), gen);
         if (r.tiempo) await pasarTiempo(r.tiempo, gen);
         return;
+      }
+    }
+  }
+
+  /* =================================================================
+   * CORRECCIONES: CASAS, EDIFICIOS Y DORMIR
+   * ================================================================= */
+  /** Lo que edificios.js y refugio.js necesitan del flujo. */
+  function contextoFlujo(gen) {
+    return {
+      gen, esperar, pasarTiempo, actualizarVista, guardar,
+      conversar, menuObjetos, menuAcciones,
+      escena: (o) => Escenas.reproducir(o),
+      dormir: (refugioId, g, opciones = {}) => Refugio.dormir(refugioId, contextoFlujo(g), opciones),
+      hotel: (g, enc) => Hotel.abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, g, enc,
+        (g2) => Refugio.dormir('hotel', contextoFlujo(g2), { edificio: 'hotel' })),
+    };
+  }
+
+  /** Al llegar a la puerta de una casa o de un edificio. */
+  function visitarEdificio(id) {
+    secuencia(async (gen) => {
+      await Edificios.abrir(id, contextoFlujo(gen));
+      Dialogo.cerrarVentana();
+    });
+  }
+
+  /**
+   * El botón «Dormir hasta el amanecer»: duerme en el refugio de al lado,
+   * te lleva hasta el más cercano o duermes al raso (con su riesgo).
+   */
+  function dormir() {
+    secuencia(async (gen) => {
+      const p = Estado.partida;
+      const filas = Refugio.opcionesDormir();
+      const opciones = filas.map((f, indice) => ({ indice, texto: f.texto, disponible: !f.motivo, motivo: f.motivo, probabilidad: null }));
+      opciones.push({ indice: filas.length, texto: 'Todavía no', disponible: true, motivo: '', probabilidad: null });
+      const cerca = Refugio.masCercano();
+      const i = await esperar(Dialogo.mostrarEvento({
+        id: 'dormir', titulo: 'Pasar la noche', tipoNombre: Estado.nombreMomento(p.momento), tipoColor: '#5a6ab0',
+        texto: (p.momento === 'noche'
+          ? 'Es noche cerrada. A la intemperie rondan bandidos y alimañas; bajo techo, el amanecer llega tranquilo.'
+          : 'El sol se pone pronto. Mejor tener un techo antes de que oscurezca.') +
+          (cerca ? `\nRefugio más cercano: ${Edificios.ficha(cerca.edificio).nombre} (${Refugio.rumbo(cerca)}).` : ''),
+        opciones,
+      }), gen);
+      Dialogo.cerrarVentana();
+      const f = filas[i];
+      if (!f) return;
+      if (f.refugio) { await Refugio.dormir(f.refugio, contextoFlujo(gen), { edificio: f.edificio }); return; }
+      if (f.ir) {
+        const puerta = f.ir.puerta;
+        if (Mundo.biomaEn(puerta.x, puerta.y) !== Viaje.zonaActual()) {
+          const plan = Viaje.planificar(puerta.x, puerta.y);
+          if (plan && !plan.error) {
+            const k = await esperar(Dialogo.mostrarEvento(Viaje.vistaConfirmacion(plan)), gen);
+            Dialogo.cerrarVentana();
+            if (k === 0) await hacerViaje(plan, gen);
+          }
+        } else if (Jugador.irA(puerta.x, puerta.y)) {
+          Mundo.efectoClick(puerta.x, puerta.y, true);
+          if (acciones.alIrAEdificio) acciones.alIrAEdificio(f.ir.edificio);
+        }
+        return;
+      }
+      if (f.raso) {
+        // Al raso: pasa el tiempo hasta el amanecer y la noche decide
+        Estado.registrar({ tipo: 'sistema', titulo: 'Duermes al raso', texto: 'Te tumbas donde puedes, con la bolsa bajo la cabeza.' });
+        await Escenas.reproducir({ animacion: 'dormir', actor: 'jugador', resultado: 'neutro' });
+        await esperar(Dialogo.transicionTexto('Duermes al raso…', 'Con un ojo abierto'), gen);
+        await pasarTiempo(Refugio.momentosHastaAmanecer(), gen);
       }
     });
   }
@@ -694,6 +830,19 @@ const Flujo = (() => {
         'Depuracion.flag("monedas", 5)   → asigna una marca',
         'Depuracion.rolOculto("exiliado")→ cambia el rol oculto (forastero, vinculoBosque, exiliado, heredero)',
         'Depuracion.pesos("bosque")      → peso actual de cada evento en una zona',
+        '',
+        '— Correcciones: pueblos, casas, escenas y noche —',
+        'Depuracion.casas()              → todos los edificios: puerta, quién está dentro, encargado',
+        'Depuracion.irCasa("casaTejon")  → teletransporte a la puerta de una casa o edificio',
+        'Depuracion.abrirCasa("hotel")   → va y abre el menú de su puerta',
+        'Depuracion.puertas(true|false)  → estado de las puertas sobre el mapa',
+        'Depuracion.animacion("robar", "bartolo", "exito") → fuerza una animación de acción',
+        'Depuracion.escenaVecinos("bartolo", "tobias", "discutir") → escena entre dos vecinos',
+        'Depuracion.noche() / tarde()    → fuerza la noche / pasa a la tarde',
+        'Depuracion.refugios()           → refugios, distancia y si puedes dormir en ellos',
+        'Depuracion.refugio("hotel")     → va al refugio y duerme hasta el amanecer',
+        'Depuracion.nocheRaso()          → fuerza un peligro nocturno a la intemperie',
+        'Depuracion.pueblos()            → pueblo actual, visitados y pista',
         '',
         '— Personajes (fase 3A) —',
         'Depuracion.personajes()                   → tabla con todos: estado, opinión, emociones',
@@ -1255,6 +1404,91 @@ const Flujo = (() => {
       console.log(res);
       return res;
     },
+    /* ---------- Correcciones: pueblos, casas, escenas y noche ---------- */
+    casas() {
+      const t = Edificios.tabla();
+      console.table(t);
+      return `${t.length} edificios. Depuracion.irCasa("casaTejon") para ir a una puerta.`;
+    },
+    irCasa(id = 'casaTejon') {
+      if (ocupado) return 'Cierra antes la ventana abierta';
+      const p = Edificios.puerta(id);
+      if (!p) return `Edificios: ${Edificios.todos().join(', ')}`;
+      const r = Depuracion.teletransportar(p.x, p.y + 6);
+      return { edificio: Edificios.ficha(id).nombre, puerta: Edificios.estadoPuerta(id), dentro: Edificios.dentro(id).map(Mente.nombre), donde: r };
+    },
+    abrirCasa(id = 'casaTejon') {
+      Depuracion.irCasa(id);
+      visitarEdificio(id);
+      return 'Menú de la puerta abierto';
+    },
+    puertas(ver = true) {
+      Edificios.marcarPuertas(ver);
+      const t = Edificios.tabla().map((e) => ({ id: e.id, puerta: e.puerta, dentro: e.dentro, encargado: e.encargado }));
+      console.table(t);
+      return ver ? 'Estado de las puertas sobre el mapa (verde abierta, ámbar cerrada, rojo con llave, gris abandonada)' : 'Marcas de puertas ocultas';
+    },
+    animacion(nombre = 'robar', objetivo = null, resultado = 'exito', actor = 'jugador') {
+      if (!DatosEscenas.ANIMACIONES[nombre]) return `Animaciones: ${Object.keys(DatosEscenas.ANIMACIONES).join(', ')}`;
+      if (!objetivo) {
+        const j = Jugador.posicion();
+        objetivo = Mente.IDS.filter((id) => id !== actor && Habitantes.visible(id))
+          .map((id) => ({ id, d: Math.hypot(Habitantes.dondeEsta(id).x - j.x, Habitantes.dondeEsta(id).y - j.y) }))
+          .sort((a, b) => a.d - b.d).map((o) => o.id)[0] || null;
+      }
+      Escenas.reproducir({ animacion: nombre, actor, objetivo, resultado, probabilidad: 0.6, textos: nombre === 'robar' ? [{ en: 'actor', texto: '+2 monedas', color: '#ffd84a' }] : [] });
+      return { animacion: nombre, actor, objetivo, resultado, enCurso: Escenas.enCurso };
+    },
+    escenaVecinos(a = 'bartolo', b = 'tobias', nombre = 'discutir', resultado = 'neutro') {
+      Escenas.reproducir({ animacion: nombre, actor: a, objetivo: b, resultado });
+      return Escenas.enCurso;
+    },
+    noche() {
+      const p = Estado.partida;
+      p.momento = 'noche';
+      actualizarVista(true);
+      Avisos.mostrar('Depuración: es de noche', 'noche');
+      return `Día ${p.dia}, noche. Los vecinos se meten en casa; Depuracion.nocheRaso() fuerza un peligro nocturno.`;
+    },
+    tarde() {
+      Estado.partida.momento = 'manana';
+      secuencia((gen) => pasarTiempo(1, gen));
+      return 'Pasa a la tarde (aviso de dónde dormir)';
+    },
+    refugios() {
+      const t = Refugio.disponibles().map((d) => ({ id: d.id, edificio: d.edificio, zona: d.zona, distancia: Math.round(d.distancia), ok: d.estado.ok, coste: d.estado.coste, motivo: d.estado.motivo || '' }));
+      console.table(t);
+      return t;
+    },
+    refugio(id = 'hotel', monedas = 10) {
+      const r = DatosRefugios.REFUGIOS[id];
+      if (!r) return `Refugios: ${Object.keys(DatosRefugios.REFUGIOS).join(', ')}`;
+      if (Edificios.puerta(r.edificio)) Depuracion.irCasa(r.edificio);
+      if (Inventario.monedas() < monedas) Inventario.sumarMonedas(monedas - Inventario.monedas());
+      const antes = { dia: Estado.partida.dia, momento: Estado.partida.momento, herido: !!Estado.partida.flags.herido };
+      secuencia(async (gen) => {
+        await Refugio.dormir(id, contextoFlujo(gen), { edificio: r.edificio, anfitrion: id === 'amigo' ? 'bartolo' : null });
+        console.log('Refugio:', id, 'antes', antes, 'después', { dia: Estado.partida.dia, momento: Estado.partida.momento, herido: !!Estado.partida.flags.herido, monedas: Inventario.monedas() });
+      });
+      return `Durmiendo en ${r.nombre}…`;
+    },
+    nocheRaso() {
+      if (ocupado) return 'Cierra antes la ventana abierta';
+      Estado.partida.momento = 'noche';
+      actualizarVista(true);
+      secuencia(async (gen) => {
+        const ctx = { origen: 'noche', zona: Viaje.zonaActual(), x: Jugador.x, y: Jugador.y, probabilidad: 1 };
+        const ev = Motor.sortearEvento(ctx);
+        if (ev) await ejecutarEvento(ev, 0, ctx, gen);
+        else UI.mostrarAviso('Ningún peligro nocturno posible aquí');
+      });
+      return 'Peligro nocturno a la intemperie';
+    },
+    pueblos() {
+      const res = { aqui: Pueblos.actual() ? Pueblos.actual().nombre : null, visitados: Estado.partida.pueblos.visitados, pista: Estado.partida.pueblos.pista };
+      console.log(res);
+      return res;
+    },
     hotel() {
       if (typeof Hotel === 'undefined') return 'Hotel no cargado.';
       const h = Hotel.datos();
@@ -1402,6 +1636,8 @@ const Flujo = (() => {
     entrar,
     visitarPunto,
     hablarCon,
+    visitarEdificio,
+    dormir,
     examinarRestos,
     descansar,
     marcharse,

@@ -244,13 +244,18 @@ const Dialogo = (() => {
    * TRANSICIÓN DE DÍA
    * ================================================================= */
   function transicionDia({ dia, diasTotales, momentoNombre }) {
+    const restantes = diasTotales - dia;
+    return transicionTexto(`Día ${dia}`, restantes === 0
+      ? 'El último día'
+      : `${momentoNombre} · ${restantes} ${restantes === 1 ? 'día' : 'días'} por delante`);
+  }
+
+  /** Fundido a negro con un título y un subtítulo (también al dormir). */
+  function transicionTexto(titulo, sub) {
     saltarTransicion(true);
     const capa = $('transicion');
-    $('transicion-titulo').textContent = `Día ${dia}`;
-    const restantes = diasTotales - dia;
-    $('transicion-sub').textContent = restantes === 0
-      ? 'El último día'
-      : `${momentoNombre} · ${restantes} ${restantes === 1 ? 'día' : 'días'} por delante`;
+    $('transicion-titulo').textContent = titulo;
+    $('transicion-sub').textContent = sub || '';
     capa.classList.remove('oculta');
     void capa.offsetWidth; // fuerza el reflujo para que el fundido se anime
     capa.classList.add('visible');
@@ -383,6 +388,7 @@ const Dialogo = (() => {
     mostrarMensaje,
     cerrarVentana: () => cerrar(true),   // cierra la ventana sin esperar a "Continuar"
     transicionDia,
+    transicionTexto,
     mostrarFinal,
     cerrarTodo,
     get abierto() { return abierto || !!transicion || !!resolverFinal; },

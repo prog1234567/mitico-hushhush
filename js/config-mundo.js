@@ -394,4 +394,53 @@ const ConfigMundo = Object.freeze({
     destierrosPermanentes: 2,       // zonas con destierro activo simultáneo → destierro permanente
     velocidadEscritura: 95,         // letras por segundo al mostrar la crónica final
   },
+
+  /* ---------------------------------------------------------------
+   * FASE DE CORRECCIONES: PUEBLOS, EDIFICIOS, ESCENAS Y REFUGIOS
+   * Los DATOS están en datos-pueblos.js, datos-escenas.js y datos-refugios.js;
+   * la lógica, en pueblos.js, edificios.js, escenas.js y refugio.js.
+   * --------------------------------------------------------------- */
+  pueblos: {
+    rotuloSeg: 3.2,                 // s que se ve el rótulo grande al entrar en un pueblo
+    margenSalida: 1.25,             // × radio: hay que alejarse esto para que vuelva a salir el rótulo
+    diaPista: 1,                    // día en que llega la pista sobre el otro pueblo (al amanecer o al entrar)
+  },
+  edificios: {
+    radioPuerta: 22,                // px: a esta distancia de la puerta se abre su menú
+    radioLugar: 44,                 // px: quien está así de cerca de su casa «está en casa»
+    margenRaton: 2,                 // px de margen al pasar el ratón sobre un edificio
+    fundido: 0.45,                  // s que tarda un personaje en desvanecerse al cruzar la puerta
+    radioPuertaPersonaje: 10,       // px: un personaje "cruza" la puerta si llega así de cerca
+    salirAlLlamar: 6,               // s que se queda en la puerta quien sale a abrirte
+    esperaMomentos: 1,              // momentos que gasta "esperar" a que vuelva el dueño
+    opinionInvitacion: 25,          // opinión mínima para que te inviten a pasar
+    opinionCobijo: 40,              // opinión mínima para que te den cobijo una noche
+    probRegistrarDentro: 0.75,      // éxito base de registrar una casa vacía estando dentro
+    descubrirRegistrar: 0.18,       // descubrimiento base de registrar dentro (sube si hay alguien)
+    probVerteEscondido: 0.2,        // por momento, posibilidad de que los dueños te encuentren escondido
+    esconderMomentos: 1,            // momentos que pasas escondido
+  },
+  escenas: {
+    radioVer: 260,                  // px: las escenas entre vecinos se ven si ocurren así de cerca
+    radioTestigos: 90,              // px: los vecinos a esta distancia reaccionan (se giran, se asustan…)
+    probHuirTestigo: 0.45,          // posibilidad de que un testigo asustado se aparte corriendo
+    camaraSuave: 3.2,               // velocidad con la que la cámara se centra en la acción
+    maxCola: 4,                     // escenas en espera como mucho (las demás se descartan)
+    tensionSeg: 0.9,                // s de tensión antes de ver el resultado de una tirada
+    textoFlotanteSeg: 1.6,          // s que dura un texto flotante («−2 monedas»)
+    maxParticulas: 120,             // tope de partículas propias de las escenas
+    bloquearSeg: 1.2,               // s como mucho que el control queda bloqueado (luego un click la salta)
+  },
+  refugio: {
+    avisoTarde: true,               // al empezar la tarde, aviso de que se acerca la noche
+    probNocheRaso: 0.55,            // posibilidad de una amenaza nocturna si duermes a la intemperie…
+    probNocheCamino: 0.7,           //   …y si estás en mitad de un camino
+    probNocheZona: { bosque: 1, pueblo: 0.55, desierto: 1.15, montana: 1.2, ruinas: 1.4 },
+    radioRefugio: 140,              // px: a esta distancia de un refugio puedes usarlo
+    radioCamino: 24,                // px: "en el camino" si hay una casilla de camino tan cerca
+    curaDormir: true,               // dormir bajo techo cura las heridas
+    momentosHastaAmanecer: { manana: 3, tarde: 2, noche: 1 },
+    factorAmanecer: 0.35,           // el riesgo del evento al amanecer, multiplicado si duermes a cubierto
+    probRiesgoBuscado: 0.35,        // a cubierto pero buscado: posibilidad de que vengan a por ti
+  },
 });

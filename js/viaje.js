@@ -336,7 +336,9 @@ const Viaje = (() => {
     const z = p.viaje.zona;
     const rep = Justicia.estadoReputacion(z);
     const marca = { heroe: ' · héroe', sospechoso: ' · sospechoso', buscado: ' · ¡te buscan!' }[rep] || '';
-    el.textContent = DatosBiomas.nombre(z) + marca;
+    // Fase de correcciones: dentro de un pueblo se lee su nombre propio
+    const pueblo = typeof Pueblos !== 'undefined' ? Pueblos.actual() : null;
+    el.textContent = (pueblo ? pueblo.nombre + ' · ' : '') + DatosBiomas.nombre(z) + marca;
     el.dataset.reputacion = rep;
     el.title = DatosBiomas.BIOMAS[z].descripcion;
   }

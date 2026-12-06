@@ -158,6 +158,16 @@
       </div>
     </div>
 
+    <!-- Correcciones: dormir hasta el amanecer (tarde y noche) -->
+    <button id="btn-dormir" class="boton-dormir oculta" type="button" title="Duerme a cubierto hasta el amanecer (cura heridas)">
+      <i aria-hidden="true">☾</i><span>Dormir hasta el amanecer</span>
+    </button>
+    <!-- Correcciones: rótulo con el nombre del pueblo al entrar -->
+    <div id="rotulo-pueblo" class="rotulo-pueblo oculta" aria-live="polite">
+      <div class="rotulo-nombre"></div>
+      <div class="rotulo-sub"></div>
+    </div>
+
     <!-- Avisos importantes y pista del tutorial -->
     <div id="avisos-hud" class="avisos-hud" aria-live="polite"></div>
     <div id="pista" class="pista oculta" role="status">
@@ -177,6 +187,8 @@
         <ul class="mapa-leyenda">
           <li><i style="background:#fff"></i>Tú</li>
           <li><i class="rombo" style="background:#ffd27a"></i>Punto de interés</li>
+          <li><i style="background:#e9b85c;border-radius:50%"></i>Pueblo (Robledo, Qasira)</li>
+          <li><i style="background:#9fb4ff"></i>Dónde dormir</li>
           <li><i style="background:#f4a3c0"></i>Vecino</li>
           <li><i style="background:#367d9c"></i>Agua</li>
           <li><i style="background:#26502e"></i>Bosque</li>
@@ -349,6 +361,10 @@
   <script src="js/objetos.js"></script>
   <script src="js/datos-acciones.js"></script>
   <script src="js/datos-vida.js"></script>
+  <!-- Correcciones: pueblos y edificios, refugios y noche, escenas de acción (solo datos) -->
+  <script src="js/datos-pueblos.js"></script>
+  <script src="js/datos-refugios.js"></script>
+  <script src="js/datos-escenas.js"></script>
   <script src="js/state.js"></script>
   <script src="js/mente.js"></script>
   <script src="js/engine.js"></script>
@@ -381,6 +397,10 @@
   <script src="js/tutorial.js"></script>
   <script src="js/inicio.js"></script>
   <script src="js/viaje.js"></script>
+  <script src="js/escenas.js"></script>
+  <script src="js/edificios.js"></script>
+  <script src="js/refugio.js"></script>
+  <script src="js/pueblos.js"></script>
   <script src="js/flow.js"></script>
   <script src="js/main.js"></script>
 </body>

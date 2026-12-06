@@ -76,6 +76,12 @@ const Decorados = (() => {
     cueva:         { pie: { w: 3, h: 1 }, bloquea: true, copa: 0, sombra: 0, mini: '#20242c' },
     mojon:         { pie: { w: 1, h: 1 }, bloquea: true, copa: 14, sombra: 6, mini: 'roca' },
     arcoRuinas:    { pie: { w: 1, h: 1 }, bloquea: false, copa: 42, sombra: 0, mini: null },
+    // Fase de correcciones: los dos pueblos se reconocen
+    posadaOasis:   { pie: { w: 4, h: 2 }, bloquea: true, copa: 44, sombra: 0, mini: '#d8a868' },
+    arcoOasis:     { pie: { w: 1, h: 1 }, bloquea: false, copa: 46, sombra: 0, mini: '#e0b070' },
+    portalRobledo: { pie: { w: 1, h: 1 }, bloquea: false, copa: 44, sombra: 0, mini: '#8a6442' },
+    cartel:        { pie: { w: 1, h: 1 }, bloquea: false, copa: 0, sombra: 4, mini: null, variantes: 3 },
+    palmeraMaceta: { pie: { w: 1, h: 1 }, bloquea: false, copa: 0, sombra: 5, mini: null },
   };
 
   const cache = new Map();   // 'sprite|variante' → { lienzo, ax, ay }
@@ -740,6 +746,91 @@ const Decorados = (() => {
       Util.elipsePixel(g, 18, 19, 8, 6, '#141218');
       P(9, 15, 2, 10, '#4e3c2c'); P(25, 15, 2, 10, '#4e3c2c'); P(9, 13, 18, 2, '#6b4a2f');
       return contorneado(lz, 18, 25);
+    },
+
+    /* ---------- Fase de correcciones: Qasira y Robledo ---------- */
+    posadaOasis() {
+      const { lz, g, P } = lienzo(66, 48);
+      // Dos alturas de adobe con patio porticado y cúpula pequeña
+      P(4, 18, 58, 29, '#d6b07a'); P(4, 18, 58, 2, '#ecca98'); P(56, 18, 6, 29, '#b38a58');
+      P(2, 14, 62, 4, '#b38a58'); P(2, 13, 62, 1, '#ecca98');
+      for (const x of [8, 18, 28, 38, 48]) P(x, 15, 2, 3, '#6b4a2f');                       // vigas
+      Util.elipsePixel(g, 46, 10, 9, 6, '#ead7b4'); Util.elipsePixel(g, 44, 8, 5, 3, '#f8ecd2');
+      // Arcos del pórtico con la entrada en medio
+      for (const x of [8, 20, 40]) { P(x, 28, 8, 19, '#3a2418'); P(x + 1, 27, 6, 1, '#3a2418'); P(x, 28, 8, 2, '#5a3a22'); }
+      P(28, 26, 11, 21, '#2a1a12'); P(29, 25, 9, 1, '#2a1a12'); P(28, 26, 11, 2, '#6b4a2f');
+      P(32, 36, 1, 2, '#e6c160');
+      // Farolillos y cartel con una alfombra
+      P(26, 24, 2, 3, '#f2c060'); P(40, 24, 2, 3, '#f2c060');
+      P(10, 20, 14, 5, '#a83c32'); P(11, 21, 12, 3, '#e6c160'); P(13, 22, 8, 1, '#a83c32');
+      // Tinajas
+      P(52, 40, 4, 6, '#a85a3a'); P(53, 39, 2, 1, '#c87a52');
+      return contorneado(lz, 33, 47);
+    },
+
+    arcoOasis() {
+      const { lz, g, P } = lienzo(60, 50);
+      const C = '#d6b07a', L = '#ecca98', O = '#a88050';
+      P(2, 14, 9, 35, C); P(2, 14, 2, 35, L); P(9, 14, 2, 35, O);
+      P(49, 14, 9, 35, C); P(49, 14, 2, 35, L); P(56, 14, 2, 35, O);
+      // Arco de herradura
+      for (let k = 0; k < 14; k++) {
+        const w = Math.round(Math.sqrt(196 - k * k) * 1.4);
+        P(30 - w - 4, 16 - Math.round(k * 0.6), 4, 1, C);
+        P(30 + w, 16 - Math.round(k * 0.6), 4, 1, C);
+      }
+      P(4, 4, 52, 6, C); P(4, 4, 52, 1, L); P(4, 9, 52, 1, O);
+      // Remates y banderolas
+      for (const x of [4, 14, 24, 34, 44, 52]) P(x, 1, 4, 3, C);
+      P(8, 18, 3, 8, '#b8463c'); P(49, 18, 3, 8, '#b8463c');
+      P(9, 19, 1, 6, '#e6c160'); P(50, 19, 1, 6, '#e6c160');
+      // Rótulo con el nombre del pueblo (dibujo de un pozo y una media luna)
+      P(22, 5, 16, 4, '#5a3a22'); P(23, 6, 14, 2, '#e6c160'); P(29, 6, 2, 2, '#5a3a22');
+      Util.elipsePixel(g, 30, 0, 2, 1, '#e6c160');
+      return contorneado(lz, 30, 49);
+    },
+
+    portalRobledo() {
+      const { lz, P } = lienzo(56, 48);
+      const M = '#7a5230', L = '#94683e', O = '#4a3120';
+      P(4, 12, 6, 35, M); P(4, 12, 2, 35, L); P(9, 12, 1, 35, O);
+      P(46, 12, 6, 35, M); P(46, 12, 2, 35, L); P(51, 12, 1, 35, O);
+      P(0, 8, 56, 5, M); P(0, 8, 56, 1, L); P(0, 12, 56, 1, O);
+      P(2, 4, 52, 4, '#3a4458'); P(2, 4, 52, 1, '#4f5e7a');                           // tejadillo
+      // Tablón con el nombre y una bellota (emblema de Robledo)
+      P(16, 14, 24, 8, '#c4a26a'); P(16, 14, 24, 1, '#e0c48c'); P(16, 21, 24, 1, '#8a6442');
+      P(26, 16, 4, 3, '#7a5230'); P(25, 15, 6, 1, '#4a3120'); P(27, 19, 2, 1, '#7a5230');
+      P(19, 17, 4, 1, '#4a3120'); P(33, 17, 4, 1, '#4a3120');
+      P(20, 13, 1, 1, '#4a3120'); P(35, 13, 1, 1, '#4a3120');
+      // Faroles
+      P(11, 22, 3, 4, '#f2c060'); P(42, 22, 3, 4, '#f2c060'); P(11, 21, 3, 1, O); P(42, 21, 3, 1, O);
+      return contorneado(lz, 28, 47);
+    },
+
+    cartel(v) {
+      // 0: «← Robledo» · 1: cruce (Robledo ← → Qasira) · 2: «Qasira →»
+      const { lz, P } = lienzo(24, 22);
+      P(11, 6, 2, 15, '#6b4a2f'); P(11, 6, 1, 15, '#8a6442');
+      const flecha = (y, haciaIzq, color) => {
+        const x0 = haciaIzq ? 3 : 7;
+        P(x0, y, 14, 5, '#c4a26a'); P(x0, y, 14, 1, '#e0c48c'); P(x0, y + 4, 14, 1, '#8a6442');
+        if (haciaIzq) { P(1, y + 1, 2, 3, '#c4a26a'); P(0, y + 2, 1, 1, '#c4a26a'); }
+        else { P(21, y + 1, 2, 3, '#c4a26a'); P(23, y + 2, 1, 1, '#c4a26a'); }
+        P(x0 + 3, y + 2, 8, 1, color);
+      };
+      if (v % 3 === 0) flecha(3, true, '#3a4458');
+      else if (v % 3 === 2) flecha(3, false, '#a83c32');
+      else { flecha(1, true, '#3a4458'); flecha(8, false, '#a83c32'); }
+      return contorneado(lz, 12, 21);
+    },
+
+    palmeraMaceta() {
+      const { lz, P } = lienzo(16, 18);
+      P(4, 11, 8, 6, '#a85a3a'); P(5, 10, 6, 1, '#c87a52'); P(4, 11, 8, 1, '#c87a52');
+      for (const [dx, dy] of [[-1, -0.3], [1, -0.3], [-0.5, -0.8], [0.5, -0.8]]) {
+        for (let k = 0; k < 6; k++) P(8 + Math.round(dx * k), 9 + Math.round(dy * k + k * k * 0.08), 2, 1, k % 2 ? '#3d7a34' : '#6aac4c');
+      }
+      return contorneado(lz, 8, 17);
     },
 
     barricada() {

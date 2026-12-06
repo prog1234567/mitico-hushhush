@@ -107,6 +107,40 @@ const Minimapa = (() => {
     };
     const grande = e > 1;
 
+    // Correcciones: el camino real entre Robledo y Qasira (punteado, aunque no se haya explorado)
+    const camino = caminoReal();
+    if (camino.length) {
+      g.fillStyle = 'rgba(255, 226, 150, 0.9)';
+      const paso = grande ? 3 : 4;
+      for (let k = 0; k < camino.length; k += paso) {
+        const p = aMapa(camino[k].x, camino[k].y);
+        g.fillRect(p.x, p.y, 1, 1);
+      }
+    }
+    // Los dos pueblos: siempre visibles (círculo de su color)
+    for (const a of Object.values(DatosPueblos.ASENTAMIENTOS)) {
+      const p = aMapa(a.x, a.y), rr = grande ? 7 : 3;
+      for (let dy = -rr - 1; dy <= rr + 1; dy++) {
+        const w = Math.round(Math.sqrt(Math.max(0, (rr + 1) * (rr + 1) - dy * dy)));
+        g.fillStyle = '#0a0f12'; g.fillRect(p.x - w, p.y + dy, w * 2 + 1, 1);
+      }
+      for (let dy = -rr; dy <= rr; dy++) {
+        const w = Math.round(Math.sqrt(Math.max(0, rr * rr - dy * dy)));
+        g.fillStyle = a.color; g.fillRect(p.x - w, p.y + dy, w * 2 + 1, 1);
+      }
+      g.fillStyle = '#0a0f12'; g.fillRect(p.x - 1, p.y - 1, 3, 3);
+    }
+    // Dónde dormir (cama azul): el hotel siempre; los demás, si se han descubierto
+    if (typeof Refugio !== 'undefined') {
+      for (const rf of Refugio.marcas()) {
+        if (!rf.hotel && !Exploracion.descubierto(rf.x, rf.y)) continue;
+        const p = aMapa(rf.x, rf.y), w = grande ? 4 : 2;
+        g.fillStyle = '#0a0f12'; g.fillRect(p.x - w - 1, p.y - 2, w * 2 + 3, grande ? 5 : 4);
+        g.fillStyle = '#9fb4ff'; g.fillRect(p.x - w, p.y - 1, w * 2 + 1, grande ? 3 : 2);
+        g.fillStyle = '#f1e8d0'; g.fillRect(p.x - w, p.y - 1, grande ? 2 : 1, grande ? 2 : 1);
+      }
+    }
+
     // Puntos de interés: solo los descubiertos (en rombo, del color de su cristal)
     for (const pt of PuntosInteres.lista) {
       if (!Exploracion.descubierto(pt.x, pt.y)) continue;
@@ -175,10 +209,49 @@ const Minimapa = (() => {
     dibujar(lz.getContext('2d'), { x0: 0, y0: 0, escala: ESCALA_GRANDE });
   }
 
+  /**
+   * Correcciones: ruta del camino real entre las entradas de los dos
+   * pueblos (se calcula una vez por mundo, con el buscador de rutas).
+   */
+  let camino = null, caminoDe = null;
+  function caminoReal() {
+    if (caminoDe === Mundo.decoradosMapa()) return camino;
+    caminoDe = Mundo.decoradosMapa();
+    const A = DatosPueblos.ASENTAMIENTOS;
+    const r = Mundo.buscarRuta(A.robledo.entrada.x, A.robledo.entrada.y, A.qasira.entrada.x, A.qasira.entrada.y);
+    // Puntos cada ~16 px para dibujarlo punteado
+    camino = [];
+    if (r && r.length) {
+      let prev = { x: A.robledo.entrada.x, y: A.robledo.entrada.y };
+      for (const q of r) {
+        const d = Math.hypot(q.x - prev.x, q.y - prev.y), n = Math.max(1, Math.round(d / 16));
+        for (let k = 1; k <= n; k++) camino.push({ x: prev.x + (q.x - prev.x) * k / n, y: prev.y + (q.y - prev.y) * k / n });
+        prev = q;
+      }
+    }
+    return camino;
+  }
+
+  /** Pueblo cuya marca está bajo un punto del mapa grande (o null). */
+  function puebloEn(x, y) {
+    for (const a of Object.values(DatosPueblos.ASENTAMIENTOS)) if (Math.hypot(x - a.x, y - a.y) <= 140) return a;
+    return null;
+  }
+
   /** Etiquetas HTML con los nombres de los biomas y sitios descubiertos. */
   function pintarNombres() {
     const cont = $('mapa-nombres'), m = Mundo.dimensiones();
     cont.innerHTML = '';
+    // Correcciones: los nombres de los pueblos, siempre
+    for (const a of Object.values(DatosPueblos.ASENTAMIENTOS)) {
+      const s = document.createElement('span');
+      s.textContent = a.nombre;
+      s.classList.add('rotulo-pueblo-mapa');
+      s.style.color = a.color;
+      s.style.left = (a.x / m.anchoPx) * 100 + '%';
+      s.style.top = ((a.y - a.radio * 0.75) / m.altoPx) * 100 + '%';
+      cont.appendChild(s);
+    }
     for (const z of DatosBiomas.ROTULOS) {
       if (!Exploracion.descubierto(z.x, z.y)) continue;
       const s = document.createElement('span');
@@ -217,7 +290,10 @@ const Minimapa = (() => {
     const x = ((e.clientX - r.left) / r.width) * m.anchoPx;
     const y = ((e.clientY - r.top) / r.height) * m.altoPx;
     if (!Exploracion.descubierto(x, y)) {
-      $('mapa-aviso').textContent = 'Aún no conoces esa zona: explórala primero a pie.';
+      // Correcciones: a los pueblos se puede ir siempre (por el camino real)
+      const pueblo = puebloEn(x, y);
+      if (pueblo) { cerrar(); if (acciones.alViajar) acciones.alViajar(pueblo.entrada.x, pueblo.entrada.y); return; }
+      $('mapa-aviso').textContent = 'Aún no conoces esa zona: explórala primero a pie (a Robledo y a Qasira puedes ir siempre).';
       return;
     }
     cerrar();

@@ -619,7 +619,10 @@ const Mundo = (() => {
     const t0 = performance.now();
     tiempo += dt;
     luzActual += (luzObjetivo - luzActual) * (1 - Math.exp(-dt * 1.2));
-    if (foco) seguir(foco.x, foco.y, dt);
+    // Una escena (escenas.js) puede llevar la cámara un momento hacia la acción
+    const fe = typeof Escenas !== 'undefined' ? Escenas.foco : null;
+    if (fe && foco) seguir(foco.x + (fe.x - foco.x) * 0.85, foco.y + (fe.y - foco.y) * 0.85, dt * ConfigMundo.escenas.camaraSuave / 4.5);
+    else if (foco) seguir(foco.x, foco.y, dt);
     const dcx = camara.x - camPrevia.x, dcy = camara.y - camPrevia.y;
     camPrevia.x = camara.x;
     camPrevia.y = camara.y;
@@ -896,12 +899,18 @@ const Mundo = (() => {
    * @param {{x:number,y:number,dir?:string}} foco posición del personaje (luz y transparencias)
    * @param {Array} [luces] luces de color que se pintan encima de la oscuridad
    */
+  const capasEncima = [];
+  /** Registra una función (g, cx, cy) que se dibuja encima de todo, también de la noche. */
+  function alDibujarEncima(fn) { capasEncima.push(fn); }
+
   function dibujar(entidades, foco, luces) {
     if (!ctx || !generado) return;
     const t0 = performance.now();
     foco0 = foco;
     const g = ctx;
-    const cx = Math.round(camara.x), cy = Math.round(camara.y);
+    // Pequeña sacudida (un golpe en una escena)
+    const sac = typeof Escenas !== 'undefined' ? Escenas.sacudida : 0;
+    const cx = Math.round(camara.x + (sac ? (Math.random() - 0.5) * sac * 4 : 0)), cy = Math.round(camara.y + (sac ? (Math.random() - 0.5) * sac * 3 : 0));
 
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
@@ -934,6 +943,8 @@ const Mundo = (() => {
     dibujarParticulas(g, cx, cy);
     dibujarAmbiente(g, cx, cy, foco);
     if (luces && luces.length) dibujarLuces(g, cx, cy, luces);
+    // Capas por encima de la oscuridad (rótulos de edificios, iconos de escenas…)
+    for (const fn of capasEncima) fn(g, cx, cy);
     rendimiento.msDibujo = rendimiento.msDibujo * 0.9 + (performance.now() - t0) * 0.1;
     if (medidor) dibujarMedidor(g);
   }
@@ -965,6 +976,7 @@ const Mundo = (() => {
     biomaCasilla: (tx, ty) => (generado && dentro(tx, ty) ? mapa.bioma[idx(tx, ty)] : 0),
     decoradosMapa: () => decorados,
     arbolesMapa: () => decorados,   // nombre antiguo (fases 1-4)
+    alDibujarEncima,
     vistaCamara: () => ({ x: camara.x, y: camara.y, ancho: camara.ancho, alto: camara.alto }),
     mundoAPantalla,
     get generado() { return generado; },

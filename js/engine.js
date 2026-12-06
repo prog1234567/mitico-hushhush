@@ -111,6 +111,8 @@ const Motor = (() => {
     if (ev.unaSolaVez && p.eventosVistos[ev.id]) return false;
     // Fase 5: los eventos de camino solo salen al viajar, y al viajar solo salen ellos
     if (!!ev.viaje !== (ctx.origen === 'viaje')) return false;
+    // Fase de correcciones: las amenazas nocturnas solo salen de noche a la intemperie
+    if (!!ev.nocturno !== (ctx.origen === 'noche')) return false;
     const c = prepararContexto(ev, ctx);
     if (!c) return false;
     return Estado.evaluar(ev.condiciones, c).ok;

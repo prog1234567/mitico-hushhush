@@ -279,3 +279,12 @@
 .boton-objeto { font-size: 12px; padding: 6px 10px; }
 .inventario-mensaje { min-height: 1.2em; margin: 8px 0 0; font-size: 13px; }
 .opcion-riesgo { color: #f29a86; }
+
+/* Correcciones: nombre de los pueblos en el mapa grande (siempre visible) */
+.mapa-nombres span.rotulo-pueblo-mapa {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-shadow: 1px 1px 0 #0a0f12, -1px -1px 0 #0a0f12, 1px -1px 0 #0a0f12, -1px 1px 0 #0a0f12;
+}

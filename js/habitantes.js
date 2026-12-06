@@ -60,6 +60,7 @@ const Habitantes = (() => {
         ruta: [],
         distancia: 0, frame: 0, dirMov: null,
         paseo: 0, retenido: 0, senal: null, estadoVisto: null,
+        alfa: 1,             // 0 = dentro de su casa (ha cruzado la puerta)
       };
       h.entidad = {
         get y() { return posicion(h).y; },
@@ -120,13 +121,24 @@ const Habitantes = (() => {
       const p = posicion(h);
       // Vuelve a aparecer (sale de prisión, se cura…): directamente en su sitio
       if (h.estadoVisto !== 'vivo') { colocar(h, u.x, u.y); h.estadoVisto = 'vivo'; }
+      const dentro = typeof Edificios !== 'undefined' && Edificios.oculto(h.id);
 
       const cerca = Math.min(Math.hypot(p.x - jugador.x, p.y - jugador.y), Math.hypot(u.x - jugador.x, u.y - jugador.y)) <= radio;
       if (!cerca) {
         // Nivel lejano: sin animación ni rutas
         if (p.x !== u.x || p.y !== u.y || h.ruta.length) colocar(h, u.x, u.y);
         h.destinoLogico = u;
+        h.alfa = dentro ? 0 : 1;
         continue;
+      }
+      // Entra por la puerta (se desvanece al llegar) o sale por ella (aparece)
+      const fundido = dt / ConfigMundo.edificios.fundido;
+      if (dentro) {
+        if (h.alfa > 0 && !h.ruta.length && h.destinoLogico === u) h.alfa = Math.max(0, h.alfa - fundido);
+        if (h.alfa <= 0) { if (p.x !== u.x || p.y !== u.y) colocar(h, u.x, u.y); h.destinoLogico = u; continue; }
+      } else if (h.alfa < 1) {
+        if (h.alfa <= 0) colocar(h, u.x, u.y);   // aparece en la puerta
+        h.alfa = Math.min(1, h.alfa + fundido);
       }
       detallados++;
 
@@ -235,6 +247,7 @@ const Habitantes = (() => {
       const st = Mente.estado(h.id);
       if (!st) continue;
       if (st.estado === 'vivo') {
+        if (h.alfa < 0.5) continue;      // dentro de su casa
         const u = posicion(h);
         // Caja del sprite: 14 px de ancho y unos 26 de alto sobre los pies
         if (Math.abs(x - u.x) > 7 || y > u.y + 3 || y < u.y - 25) continue;
@@ -289,7 +302,7 @@ const Habitantes = (() => {
     for (const h of lista) {
       const st = Mente.estado(h.id);
       if (!st) continue;
-      if (st.estado === 'vivo') res.push(h.entidad);
+      if (st.estado === 'vivo') { if (h.alfa > 0) res.push(h.entidad); }
       else if (st.estado === 'muerto' && !oculto(h.id)) res.push(h.entidadRestos);
     }
     return res;
@@ -373,11 +386,17 @@ const Habitantes = (() => {
       }
     }
 
+    const pose = typeof Escenas !== 'undefined' ? Escenas.pose(h.id) : null;
+    if (pose && pose.dir) dir = pose.dir;
+    g.globalAlpha = h.alfa;
     g.fillStyle = 'rgba(10, 20, 15, 0.32)';
     g.beginPath();
     g.ellipse(sx, sy, 6, 2.5, 0, 0, Util.TAU);
     g.fill();
-    Jugador.dibujarEn(g, h.apariencia, dir, h.frame, sx, sy);
+    g.globalAlpha = 1;
+    if (pose || h.alfa < 1) Escenas.dibujarCuerpo(g, h.apariencia, dir, pose && !h.ruta.length && pose.frame ? pose.frame : h.frame, sx, sy, pose, h.alfa);
+    else Jugador.dibujarEn(g, h.apariencia, dir, h.frame, sx, sy);
+    if (h.alfa < 1 || (pose && pose.enEscena)) { if (resaltado === h.id) flecha(g, sx, sy - 37); return; }
 
     if (h.senal) iconoSenal(g, h.senal, sx, sy - 36);
     else if (Acciones.dormido(h.id)) iconoSueno(g, sx, sy - 34);
@@ -450,5 +469,7 @@ const Habitantes = (() => {
     destinoPara,
     cercaDe,
     entidades,
+    /** ¿Se le ve ahora (no está dentro de casa)? */
+    visible: (id) => { const h = porId(id); return !!h && h.alfa > 0.5 && (Mente.estado(id) || {}).estado === 'vivo'; },
   };
 })();
