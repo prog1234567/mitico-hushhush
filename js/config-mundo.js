@@ -431,6 +431,38 @@ const ConfigMundo = Object.freeze({
     maxParticulas: 120,             // tope de partículas propias de las escenas
     bloquearSeg: 1.2,               // s como mucho que el control queda bloqueado (luego un click la salta)
   },
+
+  /* ---------------------------------------------------------------
+   * FASE 9A: ESCENAS DE EVENTO (escenas-evento.js). Lo que se VE antes,
+   * durante y después de cada evento. Los DATOS (elenco, guiones,
+   * plantillas) están en datos-escenas-evento.js. Nada de esto cambia el
+   * resultado de un evento: solo cómo se enseña.
+   * --------------------------------------------------------------- */
+  escenasEvento: {
+    modoPorDefecto: 'completas',    // completas | reducidas | desactivadas (se cambia en el menú)
+    maxEntradaSeg: 4.6,             // s como mucho de la escena de entrada (luego se adelanta sola)
+    maxResultadoSeg: 4,           // s como mucho de la escena de resultado
+    velocidadReducidas: 2.2,        // con «escenas reducidas» todo va así de rápido…
+    maxReducidasSeg: 1.4,           //   …y ninguna fase dura más que esto
+    vigilanteSeg: 9,                // red de seguridad: una escena colgada se cierra sola a los N s
+    salidaSeg: 1.4,                 // s que tardan los actores en marcharse al cerrar el evento
+    maxActores: 12,                 // actores temporales a la vez como mucho
+    maxParticulas: 220,             // partículas propias de las escenas de evento
+    maxBurbujas: 6,                 // burbujas de frase a la vez
+    burbujaSeg: 2.2,                // s que dura una burbuja de frase
+    burbujaLetras: 46,              // letras como mucho en una burbuja (el resto se corta con «…»)
+    velocidadAndar: 42,             // px/s de un actor que camina
+    velocidadCorrer: 88,            // px/s de un actor que corre
+    distanciaEntrada: 84,           // px: desde dónde suele aparecer un actor que llega
+    radioPersonajeReal: 190,        // px: si el personaje real está así de cerca, sale de su sitio
+    camaraSuave: 3.6,               // velocidad de la cámara al enfocar la acción
+    desplazarPorBarra: 0.16,        // fracción del alto de pantalla que sube la acción con la barra de opciones
+    zoomMax: 1.35,                  // zoom máximo de una escena
+    huellasDias: 1,                 // días que quedan las huellas en el suelo (rastro, tumba, ceniza…)
+    maxHuellas: 24,                 // huellas guardadas como mucho (las más viejas se borran)
+    letrasPorParte: 170,            // texto largo en la barra: se parte en trozos de unas N letras
+    radioMiniEvento: 220,           // px: mini eventos entre vecinos con burbujas si están así de cerca
+  },
   refugio: {
     avisoTarde: true,               // al empezar la tarde, aviso de que se acerca la noche
     probNocheRaso: 0.55,            // posibilidad de una amenaza nocturna si duermes a la intemperie…

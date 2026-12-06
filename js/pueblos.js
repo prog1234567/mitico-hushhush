@@ -123,7 +123,9 @@ const Pueblos = (() => {
     const b = document.getElementById('btn-dormir');
     if (!b) return;
     const p = partida();
-    const ver = !!p && !p.terminada && p.momento !== 'manana';
+    // Fase 9A: no asoma bajo la barra de un evento ni durante su escena
+    const ver = !!p && !p.terminada && p.momento !== 'manana' && !Dialogo.abierto &&
+      !(typeof EscenasEvento !== 'undefined' && EscenasEvento.activa);
     b.classList.toggle('oculta', !ver);
     if (!ver) return;
     const aqui = Refugio.aqui();

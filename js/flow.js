@@ -89,6 +89,46 @@ const Flujo = (() => {
     ocupado = false;
     Viaje.cancelar();
     Dialogo.cerrarTodo();
+    if (typeof EscenasEvento !== 'undefined') EscenasEvento.cancelar();
+  }
+
+  /* ---------- Fase 9A: eventos escenificados ---------- */
+  /** ¿Se escenifica? (no en simulación rápida ni con las escenas desactivadas) */
+  function hayEscenas() {
+    return typeof EscenasEvento !== 'undefined' && EscenasEvento.modo() !== 'desactivadas' &&
+      !(typeof Vida !== 'undefined' && Vida.modoRapido);
+  }
+
+  /** Espera una escena; si la partida se cancela mientras tanto, aborta. */
+  async function verEscena(promesa, gen) {
+    await promesa;
+    if (gen !== generacion) throw CANCELADO;
+  }
+
+  /**
+   * Un evento entero con su escena: entrada → decisión en la barra →
+   * resultado según la opción y la tirada → secuelas. La escena solo
+   * enseña: el resultado lo decide `resolver` (como siempre).
+   * @param {{ ev?, ctx?, vista, id?, categoria? }} o  datos para EscenasEvento.preparar
+   * @param {(indice) => object} resolver  aplica la opción y devuelve el resultado
+   * @param {(indice, res) => object} [info]  { clave, intencion } para elegir la escena del resultado
+   */
+  async function eventoEscenificado(o, resolver, gen, info) {
+    const plan = hayEscenas() ? EscenasEvento.preparar(o) : null;
+    try {
+      if (plan) await verEscena(EscenasEvento.entrada(plan), gen);
+      const indice = await esperar(Dialogo.mostrarEvento(o.vista, { barra: !!plan }), gen);
+      const res = resolver(indice);
+      if (plan) {
+        Dialogo.ocultar();
+        const extra = info ? info(indice, res) : {};
+        await verEscena(EscenasEvento.resultado(plan, Object.assign({ indice, exito: res.exito, texto: res.texto }, extra)), gen);
+      }
+      await esperar(Dialogo.mostrarResultado(res, { barra: !!plan }), gen);
+      return { indice, res };
+    } finally {
+      if (plan) EscenasEvento.cerrar(plan);
+    }
   }
 
   /* =================================================================
@@ -174,14 +214,15 @@ const Flujo = (() => {
 
     const vista = Motor.vistaEvento(ev, ctx);
     Avisos.mostrar(`Nuevo suceso: ${vista.titulo}`);
-    const indice = await esperar(Dialogo.mostrarEvento(vista), gen);
-    const res = Motor.resolverOpcion(ev, indice, ctx);
-    p.eventoPendiente = null;
-    p.tiempoPendiente = res.tiempo + tiempoExtra;
-    actualizarVista();
-    guardar();
-
-    await esperar(Dialogo.mostrarResultado(res), gen);
+    // Fase 9A: el evento se ve ocurrir en el mapa (entrada, decisión, resultado)
+    await eventoEscenificado({ ev, ctx, vista }, (indice) => {
+      const res = Motor.resolverOpcion(ev, indice, ctx);
+      p.eventoPendiente = null;
+      p.tiempoPendiente = res.tiempo + tiempoExtra;
+      actualizarVista();
+      guardar();
+      return res;
+    }, gen);
     if (Estado.partida.terminada) { await mostrarFinal(gen); return; }
     await pasarTiempo(p.tiempoPendiente, gen);
   }
@@ -241,11 +282,13 @@ const Flujo = (() => {
     // Correcciones: se les ve encararse antes de que decidas
     if (typeof Escenas !== 'undefined') Escenas.encuentro(enc, Encuentros.porId(enc.evento), null);
     await pausa(ConfigMundo.intervencion.esperaMs, gen);
-    const indice = await esperar(Dialogo.mostrarEvento(Encuentros.vistaIntervencion(enc)), gen);
+    // Fase 9A: la decisión en la barra de abajo, con los vecinos a la vista
+    const barra = hayEscenas();
+    const indice = await esperar(Dialogo.mostrarEvento(Encuentros.vistaIntervencion(enc), { barra }), gen);
     const res = Encuentros.intervenir(enc, indice);
     actualizarVista();
     guardar();
-    await esperar(Dialogo.mostrarResultado(res), gen);
+    await esperar(Dialogo.mostrarResultado(res, { barra }), gen);
     if (res.alejarse) alejarse(res.alejarse);
   }
 
@@ -271,16 +314,37 @@ const Flujo = (() => {
       return;
     }
     Habitantes.senalar([quien], 'pendiente');
-    const indice = await esperar(Dialogo.mostrarEvento(Justicia.vista()), gen);
-    const res = Justicia.responder(indice);
-    actualizarVista();
-    guardar();
-    // Correcciones: un arresto se ve (te sujetan y te llevan)
-    if (res.carcel && typeof Escenas !== 'undefined') {
-      Dialogo.cerrarVentana();
-      await Escenas.reproducir({ animacion: 'arresto', actor: quien, objetivo: 'jugador', resultado: 'exito' });
+    const asunto = Justicia.pendiente();
+    const vista = Justicia.vista();
+    const guion = 'justicia.' + asunto.tipo;
+    let res = null;
+    if (hayEscenas()) {
+      // Fase 9A: llegan, te sujetan, te llevan (o sales corriendo)…
+      ({ res } = await eventoEscenificado({
+        vista, actor: quien, categoria: 'justicia',
+        id: DatosEscenasEvento.GUIONES[guion] ? guion : 'justicia.arresto',
+      }, (indice) => {
+        const r = Justicia.responder(indice);
+        actualizarVista();
+        guardar();
+        return r;
+      }, gen, (indice, r) => {
+        const op = (vista.opciones || []).find((o) => o.indice === indice);
+        const clave = Estado.partida.terminada ? 'ejecucion' : r.carcel ? 'carcel' : op && /huir/i.test(op.texto) ? 'huir' : null;
+        return clave ? { clave } : {};
+      }));
+    } else {
+      const indice = await esperar(Dialogo.mostrarEvento(vista), gen);
+      res = Justicia.responder(indice);
+      actualizarVista();
+      guardar();
+      // Correcciones: un arresto se ve (te sujetan y te llevan)
+      if (res.carcel && typeof Escenas !== 'undefined' && !(typeof Vida !== 'undefined' && Vida.modoRapido)) {
+        Dialogo.cerrarVentana();
+        await Escenas.reproducir({ animacion: 'arresto', actor: quien, objetivo: 'jugador', resultado: 'exito' });
+      }
+      await esperar(Dialogo.mostrarResultado(res), gen);
     }
-    await esperar(Dialogo.mostrarResultado(res), gen);
     Dialogo.cerrarVentana();
     if (Estado.partida.terminada) { await mostrarFinal(gen); return; }
     if (res.alejarse) alejarse({ x: res.alejarse.x + 8, y: res.alejarse.y + 8 });
@@ -790,12 +854,15 @@ const Flujo = (() => {
     if (f && !f.generado) {
       if (Final.puedeElegirDespertar() && !f.decisionBosque && (!f.causaFin || f.causaFin === 'despertar')) {
         const vista = Final.vistaDespertar();
-        const indice = await esperar(Dialogo.mostrarEvento(vista), gen);
-        const elegido = vista.opciones.find((o) => o.indice === indice) || vista.opciones[0];
-        const res = Final.aplicarDecisionBosque(elegido.id);
-        actualizarVista();
-        guardar();
-        await esperar(Dialogo.mostrarResultado(res), gen);
+        let elegido = null;
+        // Fase 9A: la Noche del Despertar se ve en el claro (el espíritu, las luces…)
+        await eventoEscenificado({ vista, id: 'noche-despertar', categoria: 'despertar' }, (indice) => {
+          elegido = vista.opciones.find((o) => o.indice === indice) || vista.opciones[0];
+          const res = Final.aplicarDecisionBosque(elegido.id);
+          actualizarVista();
+          guardar();
+          return res;
+        }, gen, () => ({ clave: elegido.id }));
         Dialogo.cerrarVentana();
       } else if (!f.causaFin || (f.causaFin === 'despertar' && !f.decisionBosque)) {
         Final.decisionAutonomaBosque();
@@ -928,6 +995,17 @@ const Flujo = (() => {
         'Depuracion.titulos()                      → muestra qué títulos cumplen sus condiciones ahora mismo',
         'Depuracion.opcionesFinal()                → muestra todas las opciones de La Noche del Despertar y sus requisitos',
         'Depuracion.simularFinales(20)             → simula N partidas completas de 30 días y resume los finales obtenidos',
+        '',
+        '— Eventos escenificados (fase 9A) —',
+        'Depuracion.escenaEvento("osoHostil", 0, true) → repite SOLO la escena de un evento (opción y tirada), sin aplicar nada',
+        'Depuracion.eventoConEscena("ladrona")     → fuerza el evento de verdad, con su escena completa',
+        'Depuracion.escenas("reducidas")           → modo de escenas: completas, reducidas o desactivadas',
+        'Depuracion.elenco()                       → tabla de actores temporales (formas, variantes, accesorios)',
+        'Depuracion.desfile(12)                    → saca a todo el elenco junto a ti unos segundos',
+        'Depuracion.escenasEventos()               → qué escena tendría cada evento (categoría, reparto, guion a mano o plantilla)',
+        'Depuracion.costeEscenas()                 → coste por fotograma, escenas saltadas, por tope o colgadas, actores',
+        'Depuracion.probarEscenas(null, 1.5)       → reproduce la escena de TODOS los eventos (o una lista) y avisa de errores o cuelgues',
+        'Depuracion.huellas()                      → huellas que quedan en el mapa (true: las borra)',
       ].join('\n'));
     },
     estado() { console.log(JSON.parse(JSON.stringify(Estado.partida))); return Estado.partida; },
@@ -1628,6 +1706,97 @@ const Flujo = (() => {
       const res = Final.simularPartidas(n);
       console.table(res);
       return res;
+    },
+
+    /* ---------- Fase 9A: eventos escenificados ---------- */
+    /**
+     * Repite solo la escena de un evento: entrada, la opción elegida con su
+     * tirada y las secuelas. No aplica efectos ni toca el azar de la partida.
+     */
+    async escenaEvento(id = 'osoHostil', opcion = 0, exito = true, actor = null) {
+      const p = Estado.partida;
+      const especial = id === 'noche-despertar' || /^justicia\./.test(id);
+      const ev = especial ? null : Motor.porId(id);
+      if (!ev && !especial) return `No existe el evento "${id}"`;
+      const rng = p.rng;
+      let ctx = { origen: 'depuracion', x: Jugador.x, y: Jugador.y };
+      if (actor) Object.assign(ctx, { actor, eventoActor: id });
+      let vista;
+      try {
+        if (ev) {
+          ctx = Motor.prepararContexto(ev, ctx) || ctx;
+          vista = Motor.vistaEvento(ev, ctx);
+        } else if (id === 'noche-despertar') vista = Final.vistaDespertar();
+        else vista = { id, titulo: 'Justicia', texto: '', opciones: [] };
+      } finally { p.rng = rng; }   // el azar de la partida queda como estaba
+      const modo = EscenasEvento.modo();
+      if (modo === 'desactivadas') EscenasEvento.fijarModo('completas');
+      const plan = EscenasEvento.preparar({ ev, ctx, vista, id, actor: actor || ctx.actor || (/^justicia/.test(id) ? 'bartolo' : null),
+        categoria: id === 'noche-despertar' ? 'despertar' : /^justicia/.test(id) ? 'justicia' : undefined });
+      const t0 = performance.now();
+      await EscenasEvento.entrada(plan);
+      const t1 = performance.now();
+      const clave = typeof opcion === 'string' ? opcion : undefined;
+      await EscenasEvento.resultado(plan, { indice: typeof opcion === 'number' ? opcion : -1, exito, clave });
+      const t2 = performance.now();
+      const usada = plan.info && plan.info.claveUsada;
+      EscenasEvento.cerrar(plan);
+      if (modo === 'desactivadas') EscenasEvento.fijarModo(modo);
+      return { id, categoria: plan.categoria, guion: plan.guion ? 'a mano' : 'plantilla', reparto: plan.reparto, resultado: usada,
+        entradaSeg: +((t1 - t0) / 1000).toFixed(2), resultadoSeg: +((t2 - t1) / 1000).toFixed(2) };
+    },
+    eventoConEscena(id = 'osoHostil', actor = null) {
+      if (EscenasEvento.modo() === 'desactivadas') EscenasEvento.fijarModo('completas');
+      return Depuracion.evento(id, null, actor);
+    },
+    escenas(modo = null) {
+      if (modo) EscenasEvento.fijarModo(modo);
+      guardar();
+      return EscenasEvento.modo();
+    },
+    elenco() { const t = EscenasEvento.tablaElenco(); console.table(t); return t; },
+    desfile(seg = 12) { return `${EscenasEvento.desfile(seg)} actores durante ${seg} s`; },
+    escenasEventos() { const t = EscenasEvento.tablaEventos(); console.table(t); return t; },
+    costeEscenas() {
+      const r = Object.assign({}, EscenasEvento.estadisticas(), { fps: Mundo.estadisticas().fps, msDibujoMundo: Mundo.estadisticas().msDibujo });
+      console.table([r]);
+      return r;
+    },
+    /**
+     * Reproduce la escena de cada evento (todos o los ids dados) con una opción
+     * al azar y su tirada; mide cuánto dura y avisa si alguna se cuelga.
+     */
+    async probarEscenas(ids = null, maxSeg = null) {
+      const lista = ids || Contenido.EVENTOS.map((e) => e.id).concat(['noche-despertar', 'justicia.arresto']);
+      const informe = [];
+      const errores = [];
+      const avisar = (e) => errores.push(String(e && e.message || e));
+      window.addEventListener('error', avisar);
+      for (const id of lista) {
+        const ev = Motor.porId(id);
+        const n = ev && ev.opciones ? ev.opciones.length : 1;
+        const opcion = id === 'noche-despertar' ? ['calmar', 'sellar', 'pacto', 'liberar', 'crecer', 'destruir'][informe.length % 6] : Math.floor(Math.random() * n);
+        const antes = errores.length;
+        const topes = EscenasEvento.estadisticas().porTope;
+        const t0 = performance.now();
+        let r = null;
+        try {
+          const tope = (maxSeg || ConfigMundo.escenasEvento.vigilanteSeg * 2 + 2) * 1000;
+          r = await Promise.race([Depuracion.escenaEvento(id, opcion, Math.random() < 0.5), new Promise((res) => setTimeout(() => res('COLGADA'), tope))]);
+        } catch (e) { avisar(e); }
+        const seg = (performance.now() - t0) / 1000;
+        informe.push({ id, opcion, seg: +seg.toFixed(2), resultado: r && r.resultado, colgada: r === 'COLGADA', alTope: EscenasEvento.estadisticas().porTope - topes, errores: errores.length - antes });
+        await new Promise((res) => setTimeout(res, 150));
+      }
+      window.removeEventListener('error', avisar);
+      console.table(informe);
+      return { total: informe.length, colgadas: informe.filter((i) => i.colgada).length, alTope: informe.filter((i) => i.alTope).map((i) => i.id), conErrores: informe.filter((i) => i.errores).length, peorSeg: Math.max(...informe.map((i) => i.seg)), errores, informe };
+    },
+    huellas(borrar = false) {
+      if (borrar) { EscenasEvento.borrarHuellas(); return 'Huellas borradas'; }
+      const h = EscenasEvento.huellas();
+      console.table(h);
+      return h;
     },
   };
 

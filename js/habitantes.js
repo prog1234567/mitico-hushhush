@@ -201,6 +201,17 @@ const Habitantes = (() => {
 
   function resaltar(id) { resaltado = id; }
 
+  /** Lo aparta a otro sitio visible (huye tras un mini evento); luego vuelve andando. */
+  function desplazar(id, x, y) {
+    const h = porId(id);
+    if (!h || !h.pos || !Mundo.puedeEstar(x, y)) return;
+    h.pos = { x, y };
+    h.ruta = [];
+    h.frame = 0;
+    h.destinoLogico = null;
+    h.retenido = 1.5;
+  }
+
   /** El jugador va a hablar con él: se queda quieto un rato. */
   function retener(id) {
     const h = porId(id);
@@ -302,7 +313,7 @@ const Habitantes = (() => {
     for (const h of lista) {
       const st = Mente.estado(h.id);
       if (!st) continue;
-      if (st.estado === 'vivo') { if (h.alfa > 0) res.push(h.entidad); }
+      if (st.estado === 'vivo') { if (h.alfa > 0 && !(typeof EscenasEvento !== 'undefined' && EscenasEvento.oculta(h.id))) res.push(h.entidad); }
       else if (st.estado === 'muerto' && !oculto(h.id)) res.push(h.entidadRestos);
     }
     return res;
@@ -391,7 +402,8 @@ const Habitantes = (() => {
     g.globalAlpha = h.alfa;
     g.fillStyle = 'rgba(10, 20, 15, 0.32)';
     g.beginPath();
-    g.ellipse(sx, sy, 6, 2.5, 0, 0, Util.TAU);
+    // La sombra acompaña a quien se aparta (fase 9A)
+    g.ellipse(sx + Math.round((pose && pose.ox) || 0), sy + Math.round((pose && pose.oy) || 0), 6, 2.5, 0, 0, Util.TAU);
     g.fill();
     g.globalAlpha = 1;
     if (pose || h.alfa < 1) Escenas.dibujarCuerpo(g, h.apariencia, dir, pose && !h.ruta.length && pose.frame ? pose.frame : h.frame, sx, sy, pose, h.alfa);
@@ -462,6 +474,7 @@ const Habitantes = (() => {
     actualizar,
     resaltar,
     retener,
+    desplazar,
     senalar,
     estadisticas,
     personajeEn,

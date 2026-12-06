@@ -107,6 +107,8 @@ const UI = (() => {
   /** Botón del menú que activa o desactiva las pistas. */
   function rotularPistas() {
     $('btn-pistas').textContent = 'Pistas: ' + (Tutorial.activo() ? 'activadas' : 'desactivadas');
+    // Fase 9A: cómo se ven los eventos (completas, reducidas o desactivadas)
+    if ($('btn-escenas')) $('btn-escenas').textContent = 'Escenas: ' + EscenasEvento.modo();
   }
 
   /** Número de noticias sin leer sobre el icono del diario. */
@@ -165,6 +167,10 @@ const UI = (() => {
     $('btn-menu-ayuda').addEventListener('click', () => { cerrarMenuPausa(); alternarAyuda(); });
     $('btn-pistas').addEventListener('click', () => {
       Tutorial.fijarActivo(!Tutorial.activo());
+      rotularPistas();
+    });
+    $('btn-escenas').addEventListener('click', () => {
+      EscenasEvento.alternarModo();
       rotularPistas();
     });
     // Tras usar un acceso se le quita el foco: Espacio no debe volver a pulsarlo

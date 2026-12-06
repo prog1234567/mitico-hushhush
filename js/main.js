@@ -59,7 +59,11 @@ const Juego = (() => {
     if (btnDormir) btnDormir.addEventListener('click', () => { if (!entradaBloqueada()) Flujo.dormir(); });
     // Iconos de las escenas y estado de las puertas, por encima de la noche
     Mundo.alDibujarEncima((g, cx, cy) => Edificios.dibujarEncima(g, cx, cy));
+    // Fase 9A: niebla, oscuridad, clima y brillos de los eventos; luego burbujas e iconos
+    Mundo.alDibujarEncima((g, cx, cy) => EscenasEvento.dibujarAmbiente(g, cx, cy));
     Mundo.alDibujarEncima((g, cx, cy) => Escenas.dibujarEncima(g, cx, cy));
+    Mundo.alDibujarEncima((g, cx, cy) => EscenasEvento.dibujarEncima(g, cx, cy));
+    EscenasEvento.iniciar();   // antes que el diálogo: Espacio salta la escena
     Dialogo.iniciar();
     Ayuda.iniciar();
     Inicio.iniciar();
@@ -120,6 +124,7 @@ const Juego = (() => {
       // Correcciones: pueblos visitados y noches (guardados antiguos)
       Pueblos.normalizar(partida);
       Refugio.normalizar(partida);
+      EscenasEvento.normalizar(partida);   // fase 9A: modo de escenas y huellas
       Jugador.crear(perfil, partida.jugador);
       Viaje.ajustarZona();
       Edificios.preparar();
@@ -171,7 +176,7 @@ const Juego = (() => {
 
   /** Mientras hay un evento, una transición o un menú, el mapa no responde. */
   function entradaBloqueada() {
-    return !enPartida || Flujo.ocupado || Escenas.bloquea || Dialogo.abierto || UI.menuAbierto() || UI.diarioAbierto() ||
+    return !enPartida || Flujo.ocupado || Escenas.bloquea || EscenasEvento.activa || Dialogo.abierto || UI.menuAbierto() || UI.diarioAbierto() ||
       UI.panelAbierto();
   }
 
@@ -189,6 +194,8 @@ const Juego = (() => {
     lienzo.addEventListener('pointerdown', (e) => {
       // Fase 5: durante un viaje, un click llega ya al final del tramo
       if (enPartida && e.button === 0 && Viaje.enMarcha && !Dialogo.abierto) { Viaje.saltar(); return; }
+      // Fase 9A: un click salta la escena del evento en curso
+      if (enPartida && e.button === 0 && EscenasEvento.activa) { EscenasEvento.saltar(); return; }
       // Correcciones: un click salta la escena en curso (la tuya bloquea; la de los vecinos no)
       if (enPartida && e.button === 0 && Escenas.activa && !Dialogo.abierto) {
         const tuya = Escenas.bloquea || Flujo.ocupado;
@@ -308,6 +315,7 @@ const Juego = (() => {
       Habitantes.actualizar(dt, foco);
       Vida.actualizar(dt);   // tumbas que encuentras al pasar (fase 3B)
       Escenas.actualizar(dt);    // correcciones: gestos, iconos y partículas
+      EscenasEvento.actualizar(dt);   // fase 9A: eventos escenificados
       Edificios.actualizar(dt);
       Pueblos.actualizar(dt, !entradaBloqueada());
       Mundo.actualizar(dt, foco);
@@ -323,7 +331,7 @@ const Juego = (() => {
       }
       if (Viaje.enMarcha) { objetivoPunto = null; objetivoObjeto = null; objetivoPersonaje = null; objetivoEdificio = null; }
       Mundo.dibujar(
-        [Jugador.entidad, ...PuntosInteres.entidades(), ...Habitantes.entidades(), ...Inventario.entidades(), Escenas.entidad],
+        [Jugador.entidad, ...PuntosInteres.entidades(), ...Habitantes.entidades(), ...Inventario.entidades(), Escenas.entidad, ...EscenasEvento.entidades()],
         foco, PuntosInteres.luces());
 
       // Al llegar a un punto de interés se dispara su evento

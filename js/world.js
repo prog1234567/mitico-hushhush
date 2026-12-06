@@ -620,8 +620,11 @@ const Mundo = (() => {
     tiempo += dt;
     luzActual += (luzObjetivo - luzActual) * (1 - Math.exp(-dt * 1.2));
     // Una escena (escenas.js) puede llevar la cámara un momento hacia la acción
+    const fev = typeof EscenasEvento !== 'undefined' ? EscenasEvento.foco : null;
     const fe = typeof Escenas !== 'undefined' ? Escenas.foco : null;
-    if (fe && foco) seguir(foco.x + (fe.x - foco.x) * 0.85, foco.y + (fe.y - foco.y) * 0.85, dt * ConfigMundo.escenas.camaraSuave / 4.5);
+    // Un evento escenificado (escenas-evento.js) manda la cámara a donde pasa
+    if (fev) seguir(fev.x, fev.y, dt * ConfigMundo.escenasEvento.camaraSuave / 4.5);
+    else if (fe && foco) seguir(foco.x + (fe.x - foco.x) * 0.85, foco.y + (fe.y - foco.y) * 0.85, dt * ConfigMundo.escenas.camaraSuave / 4.5);
     else if (foco) seguir(foco.x, foco.y, dt);
     const dcx = camara.x - camPrevia.x, dcy = camara.y - camPrevia.y;
     camPrevia.x = camara.x;
@@ -909,7 +912,7 @@ const Mundo = (() => {
     foco0 = foco;
     const g = ctx;
     // Pequeña sacudida (un golpe en una escena)
-    const sac = typeof Escenas !== 'undefined' ? Escenas.sacudida : 0;
+    const sac = Math.max(typeof Escenas !== 'undefined' ? Escenas.sacudida : 0, typeof EscenasEvento !== 'undefined' ? EscenasEvento.sacudida : 0);
     const cx = Math.round(camara.x + (sac ? (Math.random() - 0.5) * sac * 4 : 0)), cy = Math.round(camara.y + (sac ? (Math.random() - 0.5) * sac * 3 : 0));
 
     g.globalAlpha = 1;
@@ -929,6 +932,8 @@ const Mundo = (() => {
     }
 
     dibujarEfectosSuelo(g, cx, cy);
+    // Huellas planas de los eventos (rastro, zarpazos, ceniza…)
+    if (typeof EscenasEvento !== 'undefined') EscenasEvento.dibujarSuelo(g, cx, cy);
 
     // Orden por profundidad (Y de la base): lo de más abajo se dibuja encima
     const lista = decoVisibles.map((d) => ({ y: d.y, deco: d }));
@@ -945,6 +950,14 @@ const Mundo = (() => {
     if (luces && luces.length) dibujarLuces(g, cx, cy, luces);
     // Capas por encima de la oscuridad (rótulos de edificios, iconos de escenas…)
     for (const fn of capasEncima) fn(g, cx, cy);
+    // Zoom suave de un evento escenificado (sobre la imagen ya pintada)
+    const zoom = typeof EscenasEvento !== 'undefined' ? EscenasEvento.zoom : 1;
+    if (zoom > 1.002) {
+      const W = camara.ancho, H = camara.alto;
+      const w = W / zoom, h = H / zoom;
+      g.imageSmoothingEnabled = false;
+      g.drawImage(g.canvas, (W - w) / 2, (H - h) / 2, w, h, 0, 0, W, H);
+    }
     rendimiento.msDibujo = rendimiento.msDibujo * 0.9 + (performance.now() - t0) * 0.1;
     if (medidor) dibujarMedidor(g);
   }

@@ -12,6 +12,12 @@
  * Si la partida se cierra a medias, cerrarTodo() las resuelve con null.
  *
  * Teclado: Espacio/Enter acelera el texto o continúa; 1-9 elige opción.
+ *
+ * Modo «barra» (fase 9A, eventos escenificados): mostrarEvento(vista,
+ * { barra: true }) pone la ventana como una barra compacta abajo, con la
+ * escena viva detrás (sin oscurecer la pantalla); el texto largo se
+ * muestra por partes (clic o Espacio para la siguiente) y las opciones
+ * aparecen al final.
  * ===================================================================== */
 
 const Dialogo = (() => {
@@ -28,6 +34,8 @@ const Dialogo = (() => {
   let resolverFinal = null;
   let cronicaActual = null;
   let capituloActual = 0;
+  let lectura = null;       // modo barra: { partes, i, alTerminar }
+  let enBarra = false;
 
   function el(etiqueta, clase, texto) {
     const n = document.createElement(etiqueta);
@@ -37,8 +45,8 @@ const Dialogo = (() => {
   }
 
   function iniciar() {
-    $('dialogo-texto').addEventListener('click', terminarEscritura);
-    $('dialogo').addEventListener('click', (e) => { if (e.target === $('dialogo')) terminarEscritura(); });
+    $('dialogo-texto').addEventListener('click', avanzarLectura);
+    $('dialogo').addEventListener('click', (e) => { if (e.target === $('dialogo')) avanzarLectura(); });
     $('transicion').addEventListener('click', saltarTransicion);
     if ($('final-texto')) $('final-texto').addEventListener('click', terminarEscritura);
     if ($('btn-final-anterior')) $('btn-final-anterior').addEventListener('click', () => cambiarCapituloFinal(capituloActual - 1));
@@ -77,7 +85,63 @@ const Dialogo = (() => {
   }
 
   function escribir(texto, alTerminar) {
+    lectura = null;
+    if (enBarra) {
+      const partes = partirTexto(texto);
+      if (partes.length > 1) {
+        lectura = { partes, i: 0, alTerminar };
+        escribirParte();
+        return;
+      }
+    }
     escribirEn($('dialogo-texto'), texto, alTerminar, LETRAS_POR_SEGUNDO);
+  }
+
+  /* ---------- Texto por partes (modo barra) ---------- */
+  function partirTexto(texto) {
+    const max = ConfigMundo.escenasEvento.letrasPorParte;
+    const trozos = [];
+    for (const parrafo of String(texto || '').split(/\n+/)) {
+      if (parrafo.length <= max) { if (parrafo.trim()) trozos.push(parrafo.trim()); continue; }
+      // Un párrafo largo: por frases
+      const frases = parrafo.match(/[^.!?…»]+[.!?…»]+[»"]?\s*|[^.!?…»]+$/g) || [parrafo];
+      let actual = '';
+      for (const fr of frases) {
+        if (actual && (actual + fr).length > max) { trozos.push(actual.trim()); actual = ''; }
+        actual += fr;
+      }
+      if (actual.trim()) trozos.push(actual.trim());
+    }
+    // Junta trozos cortos seguidos
+    const partes = [];
+    for (const t of trozos) {
+      const ult = partes[partes.length - 1];
+      if (ult != null && (ult + ' ' + t).length <= max) partes[partes.length - 1] = ult + '\n' + t;
+      else partes.push(t);
+    }
+    return partes.length ? partes : [''];
+  }
+
+  function escribirParte() {
+    const l = lectura;
+    const ultima = l.i >= l.partes.length - 1;
+    pista(`Parte ${l.i + 1} de ${l.partes.length}`);
+    escribirEn($('dialogo-texto'), l.partes[l.i], () => {
+      if (lectura !== l) return;
+      if (ultima) { lectura = null; if (l.alTerminar) l.alTerminar(); }
+      else pista(`Parte ${l.i + 1} de ${l.partes.length} · clic o Espacio para seguir ▸`);
+    }, LETRAS_POR_SEGUNDO);
+  }
+
+  /** Clic o Espacio: acaba la escritura o pasa a la siguiente parte. */
+  function avanzarLectura() {
+    if (terminarEscritura()) return true;
+    if (lectura && lectura.i < lectura.partes.length - 1) {
+      lectura.i++;
+      escribirParte();
+      return true;
+    }
+    return false;
   }
 
   /** Muestra el texto completo de golpe. Devuelve true si estaba escribiendo. */
@@ -100,7 +164,9 @@ const Dialogo = (() => {
   /* =================================================================
    * VENTANA DE EVENTO
    * ================================================================= */
-  function prepararVentana({ titulo, tipoNombre, tipoColor }) {
+  function prepararVentana({ titulo, tipoNombre, tipoColor }, opciones = {}) {
+    enBarra = !!opciones.barra;
+    $('dialogo').classList.toggle('barra', enBarra);
     $('dialogo-titulo').textContent = titulo || '';
     const etiqueta = $('dialogo-tipo');
     etiqueta.textContent = tipoNombre || '';
@@ -125,9 +191,9 @@ const Dialogo = (() => {
    * @param {object} vista de Motor.vistaEvento()
    * @returns {Promise<number|null>} índice de la opción elegida
    */
-  function mostrarEvento(vista) {
+  function mostrarEvento(vista, opciones = {}) {
     resolverPendiente(null);
-    prepararVentana(vista);
+    prepararVentana(vista, opciones);
     modo = 'eleccion';
     return new Promise((res) => {
       resolver = res;
@@ -192,9 +258,9 @@ const Dialogo = (() => {
    * @param {{titulo, texto, cambios?, probabilidad?, exito?, tipoNombre?, tipoColor?}} res
    * @returns {Promise<true|null>}
    */
-  function mostrarResultado(res) {
+  function mostrarResultado(res, opciones = {}) {
     resolverPendiente(null);
-    prepararVentana(res);
+    prepararVentana(res, opciones);
     modo = 'continuar';
     return new Promise((resolverPromesa) => {
       resolver = resolverPromesa;
@@ -227,6 +293,7 @@ const Dialogo = (() => {
 
   function cerrar(valor) {
     cancelarEscritura();
+    lectura = null;
     $('dialogo').classList.add('oculta');
     abierto = false;
     modo = null;
@@ -362,7 +429,7 @@ const Dialogo = (() => {
       // Si hay un botón enfocado, el navegador ya lo pulsa: no duplicar
       if (e.target instanceof Element && e.target.closest('#dialogo button')) return;
       e.preventDefault();
-      if (terminarEscritura()) return;
+      if (avanzarLectura()) return;
       if (modo === 'continuar') cerrar(true);
       return;
     }
@@ -387,6 +454,16 @@ const Dialogo = (() => {
     mostrarResultado,
     mostrarMensaje,
     cerrarVentana: () => cerrar(true),   // cierra la ventana sin esperar a "Continuar"
+    /** Esconde la ventana un momento (mientras se ve el resultado de una escena). */
+    ocultar() {
+      if (resolver) return;
+      cancelarEscritura();
+      lectura = null;
+      $('dialogo').classList.add('oculta');
+      abierto = false;
+    },
+    /** ¿Está abierta como barra (con la escena viva detrás)? */
+    get barra() { return abierto && enBarra; },
     transicionDia,
     transicionTexto,
     mostrarFinal,

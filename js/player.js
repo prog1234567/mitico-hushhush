@@ -523,12 +523,14 @@ const Jugador = (() => {
     // Dentro de un edificio no se le ve (ha cruzado la puerta)
     const dentro = typeof Edificios !== 'undefined' ? Edificios.alfaJugador() : 1;
     if (dentro <= 0.01) return;
+    // Pose de una escena (escenas.js / escenas-evento.js): gesto, giro, caída…
+    const pose = typeof Escenas !== 'undefined' ? Escenas.pose('jugador') : null;
+    // En un evento escenificado se desplaza con su sombra
+    const ox = pose && pose.enEscena ? Math.round(pose.ox) : 0, oy = pose && pose.enEscena ? Math.round(pose.oy) : 0;
     g.fillStyle = 'rgba(10, 20, 15, 0.32)';
     g.beginPath();
-    g.ellipse(sx, sy, 6, 2.5, 0, 0, Util.TAU);
+    g.ellipse(sx + ox, sy + oy, 6, 2.5, 0, 0, Util.TAU);
     g.fill();
-    // Pose de una escena (escenas.js): gesto, giro, caída…
-    const pose = typeof Escenas !== 'undefined' ? Escenas.pose('jugador') : null;
     if (pose || dentro < 1) {
       Escenas.dibujarCuerpo(g, estado.apariencia, (pose && pose.dir) || estado.dir, pose && pose.frame != null && !estado.moviendo ? pose.frame : estado.frame, sx, sy, pose, dentro);
     } else {

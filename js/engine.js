@@ -306,6 +306,7 @@ const Motor = (() => {
     porId,
     tipo,
     formatear,
+    variante,
     prepararContexto,
     esElegible,
     peso,

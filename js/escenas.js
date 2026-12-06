@@ -132,6 +132,8 @@ const Escenas = (() => {
     const j = Jugador.posicion(), pa = posDe(a);
     if (!pa || Math.hypot(pa.x - j.x, pa.y - j.y) > C().radioVer) return;
     const peticion = { animacion: anim, actor: a, objetivo: b, resultado };
+    // Fase 9A: lo que se dicen en burbujas y, si uno sale mal parado, se aparta
+    if (typeof EscenasEvento !== 'undefined') EscenasEvento.miniEvento(a, b, anim, resultado);
     if (!actual) reproducir(peticion);
     else if (cola.length < C().maxCola) cola.push(peticion);
   }
@@ -377,7 +379,9 @@ const Escenas = (() => {
   /* =================================================================
    * DIBUJO
    * ================================================================= */
-  function pose(id) { return poses.get(id) || null; }
+  function pose(id) {
+    return poses.get(id) || (typeof EscenasEvento !== 'undefined' ? EscenasEvento.pose(id) : null);
+  }
 
   /**
    * Dibuja un cuerpo (jugador o vecino) con su pose: desplazado, girado,
@@ -515,6 +519,8 @@ const Escenas = (() => {
     pose,
     dibujarCuerpo,
     dibujarEncima,
+    dibujarIcono,
+    textoPixel,
     flotante,
     icono,
     entidad,
