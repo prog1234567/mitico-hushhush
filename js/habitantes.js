@@ -243,12 +243,12 @@ const Habitantes = (() => {
           mejorD = d;
           mejor = { id: h.id, tipo: 'personaje', etiqueta: `${h.def.nombre} · ${Vida.oficio(h.id)}` };
         }
-      } else if (st.estado === 'muerto') {
+      } else if (st.estado === 'muerto' && !oculto(h.id)) {
         const u = st.ubicacion;
         const d = Math.hypot(x - u.x, (y - (u.y - 3)) * 1.2);
         if (d <= 9 && d < mejorD) {
           mejorD = d;
-          mejor = { id: h.id, tipo: 'restos', etiqueta: `Restos de ${h.def.nombre}` };
+          mejor = { id: h.id, tipo: 'restos', etiqueta: (Justicia.cuerpo(h.id) || {}).estado === 'expuesto' ? `El cuerpo de ${h.def.nombre}` : `Restos de ${h.def.nombre}` };
         }
       }
     }
@@ -290,7 +290,7 @@ const Habitantes = (() => {
       const st = Mente.estado(h.id);
       if (!st) continue;
       if (st.estado === 'vivo') res.push(h.entidad);
-      else if (st.estado === 'muerto') res.push(h.entidadRestos);
+      else if (st.estado === 'muerto' && !oculto(h.id)) res.push(h.entidadRestos);
     }
     return res;
   }
@@ -380,8 +380,27 @@ const Habitantes = (() => {
     Jugador.dibujarEn(g, h.apariencia, dir, h.frame, sx, sy);
 
     if (h.senal) iconoSenal(g, h.senal, sx, sy - 36);
+    else if (Acciones.dormido(h.id)) iconoSueno(g, sx, sy - 34);
     else iconoAnimo(g, st, sx, sy - 31);
     if (resaltado === h.id) flecha(g, sx, sy - (h.senal ? 42 : 37));
+  }
+
+  /** Fase 4: un cuerpo escondido no se ve ni se puede pulsar. */
+  function oculto(id) {
+    const c = Justicia.cuerpo(id);
+    return !!c && c.estado === 'oculto';
+  }
+
+  /** Fase 4: una «z» sobre quien duerme. */
+  function iconoSueno(g, sx, y) {
+    const by = y + Math.round(Math.sin(tiempo * 2 + sx) * 1);
+    g.fillStyle = CONTORNO;
+    g.fillRect(sx - 3, by - 1, 6, 7);
+    g.fillStyle = '#cfd6ff';
+    g.fillRect(sx - 2, by, 4, 1);
+    g.fillRect(sx, by + 1, 1, 1);
+    g.fillRect(sx - 1, by + 2, 1, 2);
+    g.fillRect(sx - 2, by + 4, 4, 1);
   }
 
   function dibujarRestos(g, h, cx, cy) {
@@ -389,6 +408,17 @@ const Habitantes = (() => {
     const sx = Math.round(u.x - cx), sy = Math.round(u.y - cy);
     if (fueraDePantalla(g, sx, sy)) return;
     const P = (x, y, w, hh, c) => { g.fillStyle = c; g.fillRect(x, y, w, hh); };
+
+    // Fase 4: cuerpo sin enterrar, cubierto con su propia capa
+    const c = Justicia.cuerpo(h.id);
+    if (c && c.estado === 'expuesto') {
+      P(sx - 9, sy - 6, 19, 7, CONTORNO);
+      P(sx - 8, sy - 5, 17, 5, h.def.color);
+      P(sx - 8, sy - 5, 17, 1, Util.ajustar(h.def.color, 0.2));
+      P(sx - 8, sy - 1, 17, 1, Util.ajustar(h.def.color, -0.3));
+      if (resaltado === h.id) flecha(g, sx, sy - 12);
+      return;
+    }
 
     // Montículo de tierra removida
     P(sx - 6, sy - 3, 13, 4, CONTORNO);

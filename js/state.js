@@ -38,7 +38,7 @@
  * ===================================================================== */
 
 const Estado = (() => {
-  const VERSION = 4;
+  const VERSION = 5;   // 5 = mapa grande con biomas (ver viaje.js: migrar)
   const LIMITE = 100;            // stats y relaciones van de -100 a 100
   const MAX_HISTORIAL = 400;     // entradas del diario que se conservan
 
@@ -195,10 +195,18 @@ const Estado = (() => {
     p = o;
     perfil = perfilActivo;
 
+    // Fase 5: guardados del mapa antiguo → mapa grande (posiciones y zonas)
+    Viaje.migrar(o);
+
     // Personajes (fase 3A): estado, memoria, emociones… con valores por defecto
     Mente.normalizar(o);
     // Vida autónoma (fase 3B): agendas, cargos, director y noticias
     Vida.normalizar(o);
+    // Fase 4: inventarios, objetos del suelo e investigaciones
+    Inventario.normalizar(o);
+    Justicia.normalizar(o);
+    // Fase 5: zona actual del jugador y viaje a medias
+    Viaje.normalizar(o);
 
     // Rol oculto: se sortea con la semilla la primera vez
     if (!obtenerRol(o.rolOculto)) {
@@ -298,6 +306,7 @@ const Estado = (() => {
       motivos.push('Solo por la ' + cond.momentos.map((m) => nombreMomento(m).toLowerCase()).join(' o la '));
     }
     if (cond.zonas && !cond.zonas.includes(ctx.zona)) motivos.push('No en este lugar');
+    if (cond.puntos && !cond.puntos.includes(ctx.punto)) motivos.push('No en este lugar');
     if (cond.especies && !cond.especies.includes(perfil.especie)) {
       motivos.push('Solo para ' + cond.especies.map((e) => Perfiles.obtenerEspecie(e).nombre.toLowerCase()).join(' o '));
     }
@@ -336,6 +345,12 @@ const Estado = (() => {
     for (const id of cond.eventosNoVistos || []) {
       if (p.eventosVistos[id]) motivos.push('Ya no es posible');
     }
+
+    // Fase 4: objetos (por etiqueta) y reputación en la zona
+    for (const et of cond.objetos || []) {
+      if (!Inventario.buscarEtiqueta(et)) motivos.push(`Necesitas algo con «${DatosObjetos.ETIQUETAS[et] || et}»`);
+    }
+    if (cond.reputacion && !cond.reputacion.includes(Justicia.estadoReputacion(ctx.zona))) motivos.push('No con tu fama aquí');
 
     // Personajes (fase 3A): estado vital, opinión, emociones, recuerdos…
     for (const [ref, c] of Object.entries(cond.personajes || {})) {
@@ -396,6 +411,26 @@ const Estado = (() => {
     // Sucesos: quedan en la memoria de los implicados y de los testigos
     const sucesos = Array.isArray(ef.suceso) ? ef.suceso : ef.suceso ? [ef.suceso] : [];
     for (const s of sucesos) cambios.push(...registrarSuceso(s, ctx));
+
+    // Fase 4: objetos
+    if (ef.gastarObjeto) {
+      const inst = Inventario.buscarEtiqueta(ef.gastarObjeto);
+      if (inst && Inventario.gastar(inst)) cambios.push({ texto: `Se acabó: ${Inventario.nombre(inst.id)}`, signo: -1 });
+    }
+    for (const id of [].concat(ef.darObjeto || [])) {
+      if (Inventario.dar(id)) cambios.push({ texto: `Consigues: ${Inventario.nombre(id)}`, signo: 1 });
+      else {
+        const j = Jugador.posicion();
+        const inst = Inventario.crear(id);
+        if (inst) { Inventario.tirar(inst, j.x + 14, j.y); cambios.push({ texto: `No te cabe: ${Inventario.nombre(id)} queda en el suelo`, signo: 0 }); }
+      }
+    }
+
+    // Fase 5: descubre en el mapa una zona entera (la del evento o la indicada)
+    if (ef.revelarMapa) {
+      const z = typeof ef.revelarMapa === 'string' ? ef.revelarMapa : ctx.zona;
+      if (z && Exploracion.revelarZona(z)) cambios.push({ texto: `Ahora conoces ${DatosBiomas.enFrase(z)} en tu mapa`, signo: 1 });
+    }
 
     if (ef.revelarRol && !p.rolRevelado) {
       p.rolRevelado = true;

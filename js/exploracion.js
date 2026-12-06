@@ -12,7 +12,9 @@
  * Los guardados antiguos reciben valores por defecto al cargarse.
  *
  * La niebla se guarda por celdas y filas, sin tamaño fijo: si el mapa
- * crece (más biomas) los guardados siguen sirviendo.
+ * crece (más biomas) los guardados siguen sirviendo. Fase 5: al pasar
+ * al mapa grande, viaje.js desplaza las celdas con el bosque.
+ * Depuración: verTodo = true enseña el mapa entero (no se guarda).
  * ===================================================================== */
 
 const Exploracion = (() => {
@@ -21,6 +23,7 @@ const Exploracion = (() => {
   const CADA_SEG = 0.25;      // cada cuánto se mira lo que se ve
 
   let reloj = 0;
+  let verTodo = false;        // depuración: todo descubierto
   let version = 0;            // cambia al descubrir algo (el minimapa repinta)
 
   const esObjeto = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -48,6 +51,7 @@ const Exploracion = (() => {
 
   /** ¿Está descubierto este punto del mundo? */
   function descubierto(x, y) {
+    if (verTodo) return true;
     const d = datos();
     if (!d) return false;
     const fila = d.niebla.filas[Math.floor(y / CELDA)];
@@ -73,6 +77,21 @@ const Exploracion = (() => {
       }
       d.niebla.filas[cy] = fila;
     }
+  }
+
+  /** (Fase 5) Descubre todas las celdas de un bioma. Devuelve true si había algo nuevo. */
+  function revelarZona(bioma) {
+    const d = datos();
+    if (!d || !Mundo.generado) return false;
+    const m = Mundo.dimensiones();
+    const antes = version;
+    for (let cy = 0; cy * CELDA < m.altoPx; cy++) {
+      for (let cx = 0; cx * CELDA < m.anchoPx; cx++) {
+        const x = cx * CELDA + CELDA / 2, y = cy * CELDA + CELDA / 2;
+        if (Mundo.biomaEn(x, y) === bioma) revelar(cx * CELDA + 1, cy * CELDA + 1, CELDA - 2, CELDA - 2);
+      }
+    }
+    return version !== antes;
   }
 
   /** ¿Está el punto dentro de lo que enseña la cámara? */
@@ -108,10 +127,13 @@ const Exploracion = (() => {
     CELDA,
     normalizar,
     revelar,
+    revelarZona,
     descubierto,
     aLaVista,
     conocido,
     actualizar,
     get version() { return version; },
+    get verTodo() { return verTodo; },
+    set verTodo(v) { verTodo = !!v; version++; },
   };
 })();

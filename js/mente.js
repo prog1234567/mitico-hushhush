@@ -24,7 +24,7 @@
  *
  * RECUERDO:
  *   { suceso: 's12', tipo: 'robo', autor: 'jugador', objetivo: 'bartolo',
- *     zona: 'camino', dia: 4, momento: 'tarde',
+ *     zona: 'pueblo', dia: 4, momento: 'tarde',
  *     gravedad: 0.5,          0-1 (según el tipo; un rumor exagerado la sube)
  *     intensidad: 0.8,        0-1, se apaga con el tiempo (lo grave dura más)
  *     directo: true,          true = lo vio / lo vivió; false = se lo contaron
@@ -125,6 +125,11 @@ const Mente = (() => {
                       testigo: { tristeza: 8, miedo: 5 } },
     nombramiento:   { nombre: 'nombramiento', gravedad: 0.5, valencia: 0,
                       testigo: { alegria: 3 } },
+    /* FASE 4 */
+    allanamiento:   { nombre: 'allanamiento', gravedad: 0.45, valencia: -25,
+                      victima: { miedo: 20, rabia: 20, confianza: -20 }, testigo: { confianza: -6 } },
+    envenenamiento: { nombre: 'envenenamiento', gravedad: 0.9, valencia: -70,
+                      victima: { miedo: 40, rabia: 30, confianza: -40 }, testigo: { miedo: 25, confianza: -15 } },
   };
 
   /* Al exagerar un rumor, el suceso "sube" de tipo */
@@ -168,6 +173,10 @@ const Mente = (() => {
                        te: '{A} te hizo encerrar', me: '{A} me hizo encerrar' },
     huida:     { el: '{O} huyó del bosque', me: 'tuve que huir' },
     nombramiento: { el: '{O} ocupó un cargo' },
+    allanamiento: { el: '{A} anduvo en las cosas de {O}', tu: 'anduviste en las cosas de {O}', tuMe: 'anduviste en mis cosas',
+                    te: '{A} anduvo en tus cosas', me: '{A} anduvo en mis cosas' },
+    envenenamiento: { el: '{A} quiso envenenar a {O}', tu: 'quisiste envenenar a {O}', tuMe: 'quisiste envenenarme',
+                      te: '{A} quiso envenenarte', me: '{A} quiso envenenarme' },
   };
 
   /* ---------- Configuración externa (main.js) ---------- */
@@ -187,6 +196,12 @@ const Mente = (() => {
    * En la fase 3A no se registra ninguna: los personajes no se mueven solos.
    */
   function alDecidir(fn) { if (typeof fn === 'function') comportamientos.push(fn); }
+
+  /* ---------- Ganchos de la FASE 4 (justicia.js) ---------- */
+  const oyentesSuceso = [];
+  const oyentesEstado = [];
+  const alRegistrar = (fn) => oyentesSuceso.push(fn);        // fn(suceso, quienes, datos)
+  const alCambiarEstado = (fn) => oyentesEstado.push(fn);    // fn(id, antes, nuevo)
 
   /* ---------- Utilidades ---------- */
   const IDS = DatosPersonajes.LISTA.map((d) => d.id);
@@ -606,6 +621,7 @@ const Mente = (() => {
       incorporar(id, rec, 1);
     }
     const lista = [...quien];
+    for (const fn of oyentesSuceso) fn(suceso, lista, s);
     return {
       id: suceso.id,
       recuerdan: lista,
@@ -714,17 +730,18 @@ const Mente = (() => {
     st.estadoHasta = Number.isFinite(opciones.dias) && opciones.dias > 0 ? partida().dia + opciones.dias : null;
     if (Number.isFinite(opciones.x) && Number.isFinite(opciones.y)) moverA(id, opciones);
     else if (nuevo === 'vivo' && antes !== 'vivo' && antes !== 'muerto') volverACasa(id);
+    if (antes !== nuevo) for (const fn of oyentesEstado) fn(id, antes, nuevo);
     return antes !== nuevo;
   }
 
   /** Muerte: deja el cuerpo donde estaba (o en lugar) y los testigos lo recuerdan. */
-  function matar(id, { autor = 'desconocido', lugar = null } = {}) {
+  function matar(id, { autor = 'desconocido', lugar = null, privado = false } = {}) {
     const st = estado(id);
     if (!st || st.estado === 'muerto') return null;
     const u = st.ubicacion;
     const sitio = lugar && Number.isFinite(lugar.x) ? lugar : { zona: u.zona, x: u.x, y: u.y };
     cambiarEstado(id, 'muerto', { x: sitio.x, y: sitio.y, zona: sitio.zona || u.zona });
-    return registrar({ tipo: autor && autor !== 'desconocido' ? 'asesinato' : 'muerte', autor, objetivo: id, lugar: sitio });
+    return registrar({ tipo: autor && autor !== 'desconocido' ? 'asesinato' : 'muerte', autor, objetivo: id, lugar: sitio, privado });
   }
 
   /** Herida: el personaje desaparece de su sitio unos días. Con autor, cuenta como agresión. */
@@ -1219,6 +1236,8 @@ const Mente = (() => {
     IDS,
     configurar,
     alDecidir,
+    alRegistrar,
+    alCambiarEstado,
     normalizar,
     definicion,
     estado,

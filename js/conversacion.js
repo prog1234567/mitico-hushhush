@@ -28,6 +28,9 @@ const Conversacion = (() => {
     { id: 'rumores', texto: 'Preguntar por rumores' },
     { id: 'ayudar', texto: 'Ofrecer tu ayuda' },
     { id: 'favor', texto: 'Pedir un favor' },
+    { id: 'comerciar', texto: 'Comerciar' },
+    { id: 'regalar', texto: 'Regalarle algo' },
+    { id: 'acciones', texto: 'Otras acciones…' },
     { id: 'amenazar', texto: 'Amenazar' },
     { id: 'despedirse', texto: 'Despedirte' },
   ];
@@ -56,6 +59,12 @@ const Conversacion = (() => {
     // Lo que recuerda de ti
     recuerdoBueno: ['Todavía me acuerdo de que {recuerdo}.', 'No olvido que {recuerdo}.', 'Sé que {recuerdo}. Eso dice mucho de ti.'],
     recuerdoMalo: ['No he olvidado que {recuerdo}.', 'Sé que {recuerdo}.', 'Ya sé que {recuerdo}. No te creas que no.'],
+    // Fase 4: cómo te conoce la zona
+    reputacion: {
+      heroe: ['Aquí se habla bien de ti.'],
+      sospechoso: ['Por aquí se dicen cosas de ti que no me gustan.'],
+      buscado: ['Hay quien pagaría por saber dónde estás.'],
+    },
     // Toques de personalidad
     supersticioso: ['Las plumas dicen que hoy no es día de fiarse de nadie.', 'Anoche aulló algo en el claro. Mal augurio.', 'Ten cuidado con la luna de estos días.'],
     codicioso: ['Si vienes a comprar, hoy hago buen precio.', 'El tiempo es dinero, {nombre}.'],
@@ -139,6 +148,7 @@ const Conversacion = (() => {
 
   /** Con mucho odio o mucho miedo no quiere ni hablar. */
   function quiereHablar(id) {
+    if (Acciones.dormido(id)) return false;
     const st = Mente.estado(id);
     return st.opinion > -70 && st.emociones.miedo < 85;
   }
@@ -146,7 +156,9 @@ const Conversacion = (() => {
   /** Probabilidad de que te haga un favor. */
   function probabilidadFavor(id) {
     const st = Mente.estado(id), pe = st.personalidad;
-    return Util.limitar(0.2 + st.opinion / 160 + (st.emociones.confianza - 50) / 200 +
+    const fama = { heroe: 0.15, sospechoso: -0.15, buscado: -0.3 }[Justicia.estadoReputacion(st.ubicacion.zona)] || 0;
+    const trato = (ConfigMundo.zonas[st.ubicacion.zona] || {}).trato || 0;
+    return Util.limitar(fama + trato + 0.2 + st.opinion / 160 + (st.emociones.confianza - 50) / 200 +
       pe.sociabilidad * 0.1 - pe.codicia * 0.2, 0.05, 0.9);
   }
 
@@ -162,6 +174,7 @@ const Conversacion = (() => {
   /** Texto al acercarte: ánimo (narrador) + saludo + lo que recuerda de ti. */
   function acogida(id) {
     const st = Mente.estado(id), pe = st.personalidad, t = tono(id);
+    if (Acciones.dormido(id)) return rellenar('{yo} duerme profundamente.', id);
     if (!quiereHablar(id)) return rellenar(elegir(PLANTILLAS.noHabla), id);
 
     const partes = [];
@@ -182,6 +195,8 @@ const Conversacion = (() => {
     } else if (pe.curiosidad >= 0.8 && Estado.aleatorio() < 0.35) {
       frase += ' ' + elegir(PLANTILLAS.curioso);
     }
+    const reputacion = Justicia.estadoReputacion(st.ubicacion.zona);
+    if (PLANTILLAS.reputacion[reputacion]) frase += ' ' + elegir(PLANTILLAS.reputacion[reputacion]);
     partes.push(comillas(rellenar(frase, id)));
     return partes.join('\n');
   }
@@ -196,7 +211,10 @@ const Conversacion = (() => {
       rumores: !habla ? no : c.rumorNegado ? 'Hoy ya no te contará nada' : '',
       ayudar: !habla ? no : c.ayuda ? 'Ya le has ayudado hoy' : '',
       favor: !habla ? no : c.favor ? 'Ya le has pedido un favor hoy' : '',
-      amenazar: '',
+      amenazar: Acciones.dormido(id) ? 'Está dormido' : '',
+      comerciar: !habla ? no : Inventario.comercia(id) ? '' : 'No te tiene confianza para tratos',
+      regalar: !habla ? no : Inventario.lista().length ? '' : 'No llevas nada',
+      acciones: '',
       despedirse: '',
     };
     const opciones = ACCIONES.map((a, indice) => ({
@@ -224,6 +242,10 @@ const Conversacion = (() => {
     const accion = ACCIONES[indice] ? ACCIONES[indice].id : 'despedirse';
     const r = ({
       saludar, rumores, ayudar, favor, amenazar, despedirse,
+      // Fase 4: flow.js abre el submenú correspondiente
+      comerciar: () => ({ submenu: 'comercio' }),
+      regalar: () => ({ submenu: 'regalo' }),
+      acciones: () => ({ submenu: 'acciones' }),
     })[accion](id, lugar);
     return Object.assign({ titulo: titulo(id), tipoNombre: TIPO.nombre, tipoColor: TIPO.color, cambios: [] }, r);
   }

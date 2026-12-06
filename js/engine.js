@@ -23,6 +23,7 @@
  * ===================================================================== */
 
 const Motor = (() => {
+  let forzarViaje = null;   // depuración de los eventos de camino (fase 5)
   /* Tipos de evento: nombre visible y color de la etiqueta */
   const TIPOS = {
     amenaza:      { nombre: 'Amenaza', color: '#c9553f' },
@@ -38,6 +39,15 @@ const Motor = (() => {
   /* ---------- Consultas ---------- */
   function porId(id) {
     return Contenido.EVENTOS.find((e) => e.id === id) || null;
+  }
+
+  /**
+   * Fase 4: la versión del evento que toca ahora (si alguien de quien
+   * depende ya no está). ev.variantes = [{ si: CONDICIÓN, …campos }]
+   */
+  function variante(ev, ctx = {}) {
+    const v = (ev.variantes || []).find((x) => Estado.evaluar(x.si, ctx).ok);
+    return v ? Object.assign({}, ev, v) : ev;
   }
 
   function tipo(id) {
@@ -78,7 +88,8 @@ const Motor = (() => {
    * el evento no tiene actor, o null si ningún personaje puede protagonizarlo.
    * Si ctx ya trae el actor de ESTE evento (reanudar, depuración), se respeta.
    */
-  function prepararContexto(ev, ctx) {
+  function prepararContexto(base, ctx) {
+    const ev = variante(base, ctx);
     if (!ev.actor) return ctx;
     if (ctx.actor && ctx.eventoActor === ev.id) {
       if (ctx.recuerdoTexto) return ctx;
@@ -98,6 +109,8 @@ const Motor = (() => {
   function esElegible(ev, ctx) {
     const p = Estado.partida;
     if (ev.unaSolaVez && p.eventosVistos[ev.id]) return false;
+    // Fase 5: los eventos de camino solo salen al viajar, y al viajar solo salen ellos
+    if (!!ev.viaje !== (ctx.origen === 'viaje')) return false;
     const c = prepararContexto(ev, ctx);
     if (!c) return false;
     return Estado.evaluar(ev.condiciones, c).ok;
@@ -159,6 +172,7 @@ const Motor = (() => {
    */
   function sortearEvento(ctx) {
     const p = Estado.partida;
+    if (ctx.origen === 'viaje' && forzarViaje !== null) ctx.probabilidad = forzarViaje ? 1 : 0;
     const elegibles = Contenido.EVENTOS.filter((ev) => esElegible(ev, ctx));
 
     // 1) Eventos de historia (revelaciones): solo al empezar el día
@@ -203,7 +217,8 @@ const Motor = (() => {
    * Prepara lo que la ventana de diálogo debe mostrar de un evento.
    * Las opciones bloqueadas llevan "motivo"; las "ocultas" bloqueadas no aparecen.
    */
-  function vistaEvento(ev, ctx) {
+  function vistaEvento(base, ctx) {
+    const ev = variante(base, ctx);
     const opciones = [];
     ev.opciones.forEach((op, indice) => {
       const r = Estado.evaluar(op.requisitos, ctx);
@@ -233,7 +248,8 @@ const Motor = (() => {
    * @param {object} ctx contexto del evento (lugar y personaje)
    * @returns {{ titulo, texto, cambios, exito, probabilidad, tiempo, tipo… }}
    */
-  function resolverOpcion(ev, indice, ctx = {}) {
+  function resolverOpcion(base, indice, ctx = {}) {
+    const ev = variante(base, ctx);
     const op = ev.opciones[indice] || { texto: 'Seguir adelante', resultado: 'Decides no hacer nada y seguir tu camino.' };
     const ef = op.efectos || {};
     // efectosComunes: lo que pasa elijas lo que elijas (p. ej. el robo que acabas de sufrir)
@@ -285,5 +301,8 @@ const Motor = (() => {
     probabilidadTirada,
     vistaEvento,
     resolverOpcion,
+    /** Depuración (fase 5): true = siempre hay evento de camino, false = nunca, null = normal. */
+    get forzarViaje() { return forzarViaje; },
+    set forzarViaje(v) { forzarViaje = v === true || v === false ? v : null; },
   };
 })();

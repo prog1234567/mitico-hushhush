@@ -74,13 +74,21 @@ const UI = (() => {
       cerrarMenuPausa();
       cerrarDiario();
       Minimapa.cerrar();
+      PanelInventario.cerrar();
       etiquetaPunto(null);
     }
   }
 
   /** ¿Hay un panel informativo encima (ayuda, mapa o créditos)? */
   function panelAbierto() {
-    return Ayuda.abierta || Minimapa.abierto || Inicio.creditosAbiertos;
+    return Ayuda.abierta || Minimapa.abierto || Inicio.creditosAbiertos || PanelInventario.abierto;
+  }
+
+  function alternarInventario() {
+    if (PanelInventario.abierto) { PanelInventario.cerrar(); return; }
+    if (pantalla !== 'juego' || Dialogo.abierto || menuAbierto() || Ayuda.abierta || Flujo.ocupado) return;
+    Minimapa.cerrar();
+    PanelInventario.abrir();
   }
 
   function alternarAyuda() {
@@ -128,6 +136,9 @@ const UI = (() => {
           P(9, 4, 1, 1, '#c9553f'); P(11, 4, 1, 1, '#c9553f'); P(10, 5, 1, 1, '#c9553f');
           P(9, 6, 1, 1, '#c9553f'); P(11, 6, 1, 1, '#c9553f');
           break;
+        case 'inventario':
+          P(4, 1, 5, 2, oscuro); P(2, 3, 9, 9, oscuro); P(3, 4, 7, 7, '#9a6b3c'); P(3, 4, 7, 3, '#c99a5a'); P(6, 6, 1, 2, oro);
+          break;
         case 'ayuda':
           P(4, 1, 5, 2, oro); P(3, 2, 2, 2, oro); P(8, 2, 2, 4, oro);
           P(6, 5, 3, 2, oro); P(5, 6, 2, 3, oro); P(5, 10, 2, 2, oro);
@@ -149,6 +160,7 @@ const UI = (() => {
       else if (!panelAbierto() && acciones.alPulsarDiario) acciones.alPulsarDiario();
     });
     $('btn-mapa').addEventListener('click', alternarMapa);
+    $('btn-inventario').addEventListener('click', alternarInventario);
     $('btn-ayuda').addEventListener('click', alternarAyuda);
     $('btn-menu-ayuda').addEventListener('click', () => { cerrarMenuPausa(); alternarAyuda(); });
     $('btn-pistas').addEventListener('click', () => {
@@ -200,6 +212,7 @@ const UI = (() => {
       const atajo = !escribiendo && !e.repeat && !e.ctrlKey && !e.metaKey && !resolverConfirmacion;
       if (atajo && (e.key === 'h' || e.key === 'H' || e.key === '?')) { alternarAyuda(); return; }
       if (atajo && (e.key === 'm' || e.key === 'M') && pantalla === 'juego') { alternarMapa(); return; }
+      if (atajo && (e.key === 'i' || e.key === 'I') && pantalla === 'juego') { alternarInventario(); return; }
       if ((e.key === 'j' || e.key === 'J') && pantalla === 'juego' && !escribiendo && !e.repeat && !panelAbierto()) {
         if (diarioAbierto()) cerrarDiario();
         else if (acciones.alPulsarDiario) acciones.alPulsarDiario();
@@ -210,6 +223,7 @@ const UI = (() => {
       else if (Ayuda.abierta) Ayuda.cerrar();
       else if (Inicio.creditosAbiertos) Inicio.cerrarCreditos();
       else if (Minimapa.abierto) Minimapa.cerrar();
+      else if (PanelInventario.abierto) PanelInventario.cerrar();
       else if (diarioAbierto()) cerrarDiario();
       else if (pantalla === 'juego') alternarMenuPausa();
       else if (pantalla === 'perfiles') mostrarPantalla('titulo');

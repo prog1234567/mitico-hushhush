@@ -514,6 +514,19 @@ canvas {
 .hud-dia[data-momento="noche"] .hud-momento { color: #b9b4ff; }
 .hud-dia[data-momento="tarde"] .hud-momento { color: #f2b27a; }
 
+/* Fase 5: zona actual y fama en ella */
+.hud-zona {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--texto);
+  border-left: 2px solid var(--borde);
+  padding-left: 10px;
+}
+.hud-zona:empty { display: none; }
+.hud-zona[data-reputacion="heroe"] { color: #f4d47a; }
+.hud-zona[data-reputacion="sospechoso"] { color: #e8a25c; }
+.hud-zona[data-reputacion="buscado"] { color: #ff7a6a; }
+
 /* ---------- Etiqueta del punto de interés ---------- */
 .etiqueta-punto {
   position: fixed;

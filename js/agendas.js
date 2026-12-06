@@ -51,14 +51,15 @@ const Agendas = (() => {
     return l ? Object.assign({ id }, l) : null;
   }
 
-  /** Zona de un punto: la del lugar más cercano. */
+  /** Zona de un punto: el bioma del mapa (fase 5); sin mapa, la del lugar más cercano. */
   function zonaDe(x, y) {
+    if (Mundo.generado) return Mundo.biomaEn(x, y);
     let mejor = null, md = Infinity;
     for (const [id, l] of Object.entries(DatosVida.LUGARES)) {
       const d = Math.hypot(l.x - x, l.y - y);
       if (d < md) { md = d; mejor = l; }
     }
-    return mejor ? mejor.zona : 'camino';
+    return mejor ? mejor.zona : DatosBiomas.ORDEN[0];
   }
 
   /** Lugar con nombre más cercano a un punto (para los textos). */
@@ -146,8 +147,18 @@ const Agendas = (() => {
     return t && t !== 'casa' && DatosVida.LUGARES[t] ? lugar(t) : casaDe(id);
   }
 
+  /**
+   * Dónde se reúne: el de su ficha (personajes.js "reunion"), el de su
+   * rutina si está en su bioma, o el sitio de reunión más cercano de su bioma.
+   */
   function lugarReunion(id) {
+    const d = Mente.definicion(id);
+    if (d.reunion && DatosVida.LUGARES[d.reunion]) return lugar(d.reunion);
+    const casa = casaDe(id);
     const r = rutinaDe(id).reunion;
+    if (r && DatosVida.LUGARES[r] && DatosVida.LUGARES[r].zona === casa.zona) return lugar(r);
+    const cerca = lugaresConTipo('reunion').filter((l) => l.zona === casa.zona).sort((a, b) => dist(a, casa) - dist(b, casa));
+    if (cerca.length) return cerca[0];
     return lugar(r && DatosVida.LUGARES[r] ? r : 'posada');
   }
 
@@ -496,16 +507,26 @@ const Agendas = (() => {
       case 'trabajo': l = lugarTrabajo(id); break;
       case 'casa': l = casaDe(id); break;
       case 'reunion': l = v.accion === 'comer' && v.monedas < 1 ? casaDe(id) : lugarReunion(id); break;
-      case 'mercado': l = lugar('mercado'); break;
+      case 'mercado': {
+        // El sitio de comercio de su zona (mercado, caravasar, mercado negro…)
+        const tiendas = lugaresConTipo('comercio').sort((a, b) => (a.zona !== u.zona) - (b.zona !== u.zona) || dist(a, u) - dist(b, u));
+        l = tiendas[0] || lugar('mercado');
+        break;
+      }
       case 'paseo': {
         const cerca = lugaresConTipo('paseo').filter((x) => x.zona === u.zona);
         l = elegir(cerca.length ? cerca : lugaresConTipo('paseo'));
         break;
       }
       case 'otraZona': {
+        // Otra zona: las cercanas son mucho más probables que las lejanas
         const lejos = Object.keys(DatosVida.LUGARES).map(lugar)
           .filter((x) => x.zona !== u.zona && !x.tipos.includes('escondite'));
-        l = elegir(lejos);
+        let total = 0;
+        const pesos = lejos.map((x) => { const w = 1 / (1 + (dist(x, u) / 900) ** 2); total += w; return w; });
+        let r = Estado.aleatorio() * total;
+        l = lejos[lejos.length - 1];
+        for (let k = 0; k < lejos.length; k++) { r -= pesos[k]; if (r <= 0) { l = lejos[k]; break; } }
         break;
       }
       case 'escondite': {
@@ -514,8 +535,10 @@ const Agendas = (() => {
         break;
       }
       case 'lejos': {
+        // Se aleja de la amenaza, pero sin cruzar el mundo entero (como mucho, la zona vecina)
         const amenaza = v.objetivo && Mente.estado(v.objetivo) ? Mente.estado(v.objetivo).ubicacion : u;
-        l = Object.keys(DatosVida.LUGARES).map(lugar).sort((a, b) => dist(b, amenaza) - dist(a, amenaza))[0];
+        const alcance = Object.keys(DatosVida.LUGARES).map(lugar).filter((x) => dist(x, u) < 2200);
+        l = alcance.sort((a, b) => dist(b, amenaza) - dist(a, amenaza))[0];
         break;
       }
       case 'vigilancia': {

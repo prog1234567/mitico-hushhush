@@ -8,12 +8,16 @@
  * y el mundo se comporta distinto. Las unidades se indican en cada
  * comentario:
  *   "momento"  = mañana, tarde o noche (3 por día)
- *   "px"       = píxeles del mundo (el mapa mide 1536 × 1152)
+ *   "px"       = píxeles del mundo (el mapa mide 4096 × 3072 desde la fase 5)
+ *   "casillas" = 16 px
  *   necesidades y emociones van de 0 a 100; rasgos de 0 a 1.
  *
  * Los DATOS (lugares, rutinas, acciones, mini eventos, cargos…) están en
  * datos-vida.js; la lógica, en agendas.js, encuentros.js, director.js y
  * vida.js.
+ *
+ * Fase 5 (mapa grande): mapa, render, rutas, viaje, zonas, despertar y
+ * ambiente. Los DATOS de los biomas están en datos-biomas.js.
  * ===================================================================== */
 
 const ConfigMundo = Object.freeze({
@@ -55,7 +59,17 @@ const ConfigMundo = Object.freeze({
     retenerAlHablar: 8,             // s que un personaje espera quieto si vas a hablar con él
   },
   viaje: {
-    distanciaPorMomento: 650,       // px que se recorren en un momento: más lejos = viaje de varios momentos
+    distanciaPorMomento: 1000,      // px de CAMINO REAL que se recorren en un momento (jugador y personajes)
+    minMomentos: 1,                 // cruzar de una zona a otra cuesta al menos esto (jugador)
+    velocidadJugador: 4,            // el jugador recorre el viaje así de deprisa (× su paso normal)
+    probEvento: {                   // posibilidad de un suceso en el camino, según la zona donde ocurre…
+      bosque: 0.22, pueblo: 0.18, desierto: 0.35, montana: 0.35, ruinas: 0.45,
+    },
+    porMomento: { manana: 0.8, tarde: 1, noche: 1.6 },   // …× el momento del día…
+    porMomentoExtra: 0.15,          // …y + 15 % por cada momento más que dure el viaje
+    maxProbEvento: 0.85,
+    puntoEvento: [0.35, 0.7],       // en qué tramo del recorrido salta el suceso (fracción)
+    riesgo: [0.25, 0.45],           // umbrales para avisar de riesgo «medio» y «alto»
   },
 
   /* ---------------------------------------------------------------
@@ -172,7 +186,122 @@ const ConfigMundo = Object.freeze({
   },
 
   /* ---------------------------------------------------------------
-   * ECONOMÍA SENCILLA de los personajes (no hay objetos todavía)
+   * OBJETOS, INVENTARIO Y PRECIOS (fase 4)
+   * --------------------------------------------------------------- */
+  objetos: {
+    capacidad: 10,                  // huecos del inventario
+    opinionParaTratar: 15,          // quien no es comerciante trata contigo desde esta opinión
+    precioPorOpinion: 0.004,        // cada punto de opinión abarata (o encarece) un 0,4 %
+    precioReputacion: { heroe: 0.85, desconocido: 1, sospechoso: 1.25, buscado: 1.6 },
+    precioNoche: 1.15,
+    precioVenta: 0.5,               // fracción del valor que te pagan al vender
+    radioCasa: 60,                  // px: está "en casa" si está así de cerca de ella
+    probHeridaAlFallar: 0.35,       // al fallar un ataque contra alguien despierto
+  },
+
+  /* ---------------------------------------------------------------
+   * INVESTIGACIÓN Y CASTIGO de TUS delitos (justicia.js, fase 4).
+   * Las sospechas van de 0 a 100. Días de cárcel y recompensas:
+   * DatosAcciones.CASTIGOS.
+   * --------------------------------------------------------------- */
+  justicia4: {
+    umbralInterrogar: 35,
+    umbralDetener: 70,
+    peso: {                         // cuánto sube la sospecha cada cosa
+      rastro: 15, arma: 30, movil: 12, testigo: 25, testimonio: 55,
+      rumor: 20, conjetura: 10, objetoRobado: 50, plantado: 60,
+    },
+    probRastro: 0.55,               // un delito deja huellas
+    probArmaOlvidada: 0.35,         // el objeto usado deja una pista en el lugar
+    probNotarDelito: 0.3,           // por momento, si nadie lo vio
+    probHallarPrueba: 0.3,
+    probDelatar: 0.3,               // un testigo se decide a hablar
+    probConjetura: 0.5,             // cada mañana, quien investiga sospecha de alguien
+    probHallarCuerpo: 0.2,          // crece cada momento; más si hay alguien cerca
+    probHallarOculto: 0.015,
+    probChantaje: 0.03,
+    monedasChantaje: 6,
+    momentosVeneno: 1,
+    sobornoGuardia: 12,
+    diasDestierro: 5,
+    diasArchivar: 8,                // sin resolver, el caso se olvida
+    momentosDeCalma: 2,             // tras un encontronazo no te molestan
+    radioPersecucion: 90,
+    maxDelitos: 60,
+    reputacionPorValencia: 0.25,    // × valencia del suceso visto
+    reputacionHeroe: 30,
+    reputacionSospechoso: -15,
+  },
+
+  /* ---------------------------------------------------------------
+   * FASE 5: MAPA GRANDE
+   * --------------------------------------------------------------- */
+  mapa: {
+    ancho: 256, alto: 192,          // casillas (× 16 px)
+    semilla: 20261205,              // el mapa es igual para todos los perfiles
+    deformacion: 12,                // casillas: cuánto se retuercen los bordes entre biomas
+    escalaDeformacion: 0.03,        // tamaño de esas curvas (menor = curvas más amplias)
+    bandaMezcla: 7,                 // casillas en las que se mezclan los colores de dos biomas
+    murallaRuinas: 2,               // grosor (casillas) del muro que rodea las ruinas
+  },
+  render: {
+    trozo: 256,                     // px: el terreno se pinta y se guarda en trozos de este lado
+    maxTrozos: 90,                  // trozos en memoria (≈ 256 KB cada uno); los más viejos se tiran
+    precargaPorFotograma: 1,        // trozos cercanos (aún no visibles) que se pintan por fotograma
+    margenPrecarga: 1,              // trozos de margen alrededor de la pantalla que se precargan
+    msPrecarga: 10,                 // si el fotograma ya ha gastado más, no se precarga nada
+  },
+  rutas: {
+    sector: 16,                     // casillas por lado de cada sector (búsqueda jerárquica)
+    distanciaDirecta: 40,           // casillas: por debajo se busca directamente (A* normal)
+    maxNodosDirecta: 5000,          // casillas que puede explorar una búsqueda directa
+    maxNodosPasillo: 40000,         // … y una búsqueda por el pasillo de sectores
+    anchoPasillo: 1,                // sectores vecinos que se añaden a cada lado del pasillo
+  },
+
+  /* ---------------------------------------------------------------
+   * ZONAS (= biomas): cada una con su criterio
+   *   precio        multiplica lo que pagas al comprar
+   *   ventaRobado   multiplica lo que te pagan por algo robado
+   *   reputacion    multiplica lo que BAJA tu fama por malas acciones
+   *   investigacion multiplica las tiradas de la investigación
+   *   recompensa    multiplica la recompensa por tu cabeza
+   *   trato         se suma a la posibilidad de que te hagan un favor
+   *   guardia       hay autoridades que patrullan (texto de aviso al viajar)
+   * --------------------------------------------------------------- */
+  zonas: {
+    bosque:   { precio: 1.1, ventaRobado: 1, reputacion: 1, investigacion: 0.8, recompensa: 1, trato: 0, guardia: false },
+    pueblo:   { precio: 1, ventaRobado: 0.8, reputacion: 1.3, investigacion: 1.5, recompensa: 1.5, trato: 0.05, guardia: true },
+    desierto: { precio: 1.35, ventaRobado: 1, reputacion: 0.8, investigacion: 0.6, recompensa: 0.8, trato: 0.08, guardia: false },
+    montana:  { precio: 1.25, ventaRobado: 1, reputacion: 1.2, investigacion: 0.9, recompensa: 1, trato: -0.06, guardia: false },
+    ruinas:   { precio: 0.9, ventaRobado: 1.6, reputacion: 0.35, investigacion: 0.3, recompensa: 0.5, trato: 0, guardia: false },
+  },
+
+  /* ---------------------------------------------------------------
+   * EL BOSQUE DESPIERTA con los días y con tu afinidad (0 → 1)
+   * --------------------------------------------------------------- */
+  despertar: {
+    porDia: 0.6,                    // peso de los días transcurridos (día final = este valor)
+    porAfinidad: 0.5,               // + afinidad con el bosque / 100 × esto (si es positiva)
+    niveles: 5,                     // escalones con los que se repinta el terreno
+    alcanceRaices: 8,               // casillas que avanzan las raíces sobre otros biomas (al máximo)
+    luciernagas: 2.5,               // multiplicador extra de luciérnagas al máximo
+    arbolesBrillo: 0.35,            // fracción de árboles del bosque que brillan al máximo
+  },
+
+  /* ---------------------------------------------------------------
+   * AMBIENTE por bioma (ambiente.js): cantidad de partículas
+   * --------------------------------------------------------------- */
+  ambiente: {
+    motas: 45,                      // polen, luciérnagas, nieve, polvo… en pantalla
+    transicion: 1.2,                // s que tarda el ambiente en cambiar al cruzar de bioma
+    calorOndulante: 1,              // px de ondulación del aire en el desierto (0 = sin efecto)
+    alientoCada: 1.4,               // s entre bocanadas de aliento helado en la montaña
+    humoCada: 0.35,                 // s entre bocanadas de humo de cada chimenea visible
+  },
+
+  /* ---------------------------------------------------------------
+   * ECONOMÍA SENCILLA de los personajes
    * --------------------------------------------------------------- */
   economia: {
     monedasPorDefecto: 6,

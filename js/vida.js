@@ -123,6 +123,11 @@ const Vida = (() => {
   /* =================================================================
    * MOVIMIENTO LÓGICO Y VIAJES
    * ================================================================= */
+  /**
+   * Un momento más de viaje. Fase 5: si el viaje tiene camino (puntos de
+   * Mundo.caminoAbstracto), avanza por él una fracción igual cada momento;
+   * los guardados antiguos (sin camino) siguen en línea recta.
+   */
   function avanzarViaje(id, empezar) {
     const st = Mente.estado(id), v = st.vida, via = v.viaje, u = st.ubicacion;
     if (!empezar) via.restantes--;
@@ -131,9 +136,15 @@ const Vida = (() => {
       v.viaje = null;
       return;
     }
-    const f = 1 / (via.restantes + 1);
-    const x = Math.round(u.x + (via.destino.x - u.x) * f);
-    const y = Math.round(u.y + (via.destino.y - u.y) * f);
+    let x, y;
+    if (Array.isArray(via.camino) && via.camino.length >= 2 && Number.isFinite(via.total)) {
+      const p = puntoEnCamino(via.camino, (via.total - via.restantes + 1) / (via.total + 1));
+      x = p.x; y = p.y;
+    } else {
+      const f = 1 / (via.restantes + 1);
+      x = Math.round(u.x + (via.destino.x - u.x) * f);
+      y = Math.round(u.y + (via.destino.y - u.y) * f);
+    }
     // La línea recta puede cruzar el lago o el río: entonces espera en
     // la orilla y en el siguiente momento sigue (siempre llega al destino)
     if (!Mundo.puedeEstar(x, y)) {
@@ -143,6 +154,21 @@ const Vida = (() => {
       return;
     }
     Mente.moverA(id, { zona: Agendas.zonaDe(x, y), x, y });
+  }
+
+  /** Punto a una fracción f (0..1) de la longitud de un camino [[x, y], …]. */
+  function puntoEnCamino(camino, f) {
+    let total = 0;
+    for (let k = 1; k < camino.length; k++) total += Math.hypot(camino[k][0] - camino[k - 1][0], camino[k][1] - camino[k - 1][1]);
+    let resto = total * Util.limitar(f, 0, 1);
+    for (let k = 1; k < camino.length; k++) {
+      const [ax, ay] = camino[k - 1], [bx, by] = camino[k];
+      const l = Math.hypot(bx - ax, by - ay);
+      if (resto <= l && l > 0) return { x: Math.round(ax + (bx - ax) * resto / l), y: Math.round(ay + (by - ay) * resto / l) };
+      resto -= l;
+    }
+    const u = camino[camino.length - 1];
+    return { x: u[0], y: u[1] };
   }
 
   /** Suelo transitable cerca (hasta 48 px) o null, sin avisos en la consola. */
@@ -157,17 +183,38 @@ const Vida = (() => {
     return null;
   }
 
+  /**
+   * Mueve a un personaje a su destino. Dentro de su zona llega en el mismo
+   * momento; a otra zona viaja: tantos momentos como la distancia REAL
+   * andando (Mundo.caminoAbstracto) dividida entre distanciaPorMomento.
+   */
   function mover(id, destino) {
     if (!destino) return;
     const st = Mente.estado(id), v = st.vida, u = st.ubicacion;
-    const d = Math.hypot(destino.x - u.x, destino.y - u.y);
-    const pasos = destino.zona !== u.zona ? Math.floor(d / C.viaje.distanciaPorMomento) : 0;
-    if (pasos >= 1) {
-      v.viaje = { destino, restantes: pasos, accion: v.accion, objetivo: v.objetivo };
-      avanzarViaje(id, true);
-    } else {
-      Mente.moverA(id, destino);
+    if (destino.zona !== u.zona) {
+      const ruta = Mundo.caminoAbstracto(u.x, u.y, destino.x, destino.y);
+      const longitud = ruta ? ruta.longitud * 1.12 : Math.hypot(destino.x - u.x, destino.y - u.y) * 1.3;
+      const pasos = Math.floor(longitud / C.viaje.distanciaPorMomento);
+      if (pasos >= 1) {
+        v.viaje = {
+          destino, restantes: pasos, total: pasos, accion: v.accion, objetivo: v.objetivo,
+          camino: ruta ? reducirCamino(ruta.puntos) : null,
+        };
+        avanzarViaje(id, true);
+        return;
+      }
     }
+    Mente.moverA(id, destino);
+  }
+
+  /** Camino compacto para el guardado: como mucho 24 puntos enteros. */
+  function reducirCamino(puntos) {
+    const paso = Math.max(1, Math.ceil(puntos.length / 24));
+    const res = [];
+    for (let k = 0; k < puntos.length; k += paso) res.push([Math.round(puntos[k].x), Math.round(puntos[k].y)]);
+    const u = puntos[puntos.length - 1];
+    res.push([Math.round(u.x), Math.round(u.y)]);
+    return res;
   }
 
   /** Destinos (dos pasadas: quien sigue a otro va a donde ESE va) y movimiento. */
@@ -213,6 +260,7 @@ const Vida = (() => {
       }
     }
     if (v.accion === 'huir') intentarHuida(id);
+    if (partida().momento === 'manana') delete st.marcas.despierto;   // fase 4
   }
 
   /** Con muchísimo miedo, quien huye puede marcharse del bosque. */
@@ -527,6 +575,8 @@ const Vida = (() => {
     for (const id of Mente.IDS) {
       const st = Mente.estado(id);
       if (st.estado !== 'muerto' || m.tumbas[id]) continue;
+      const c = Justicia.cuerpo(id);
+      if (c && c.estado !== 'enterrado') continue;   // fase 4: aún no hay tumba
       const u = st.ubicacion;
       if (Math.hypot(u.x - j.x, u.y - j.y) > C.noticias.radioTumba) continue;
       m.tumbas[id] = p.dia;

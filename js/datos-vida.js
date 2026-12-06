@@ -22,7 +22,7 @@
  * Marcadores de texto (mini eventos, semillas, intervención):
  *   {a} {b} {c}        nombres de los participantes
  *   {oa} {ob} {oc}     'o' / 'a' según el género (malherid{ob})
- *   {lugar}            dónde ocurre ("el mercadillo del puente")
+ *   {lugar}            dónde ocurre ("el mercado del pueblo")
  *   {monedas}          monedas que cambian de manos
  *   {cargo}            el cargo en disputa ("la alcaldía")
  * ===================================================================== */
@@ -32,27 +32,49 @@ const DatosVida = (() => {
   /* -------------------------------------------------------------------
    * LUGARES (coordenadas en px del mundo; si caen en un sitio no
    * transitable, el personaje se coloca en el suelo libre más cercano).
-   *   tipos: trabajo | reunion | paseo | escondite (puede tener varios)
+   *   tipos: trabajo | reunion | paseo | escondite | comercio (puede tener varios)
    *   nombre: con artículo y en minúscula, para usarlo en mitad de frase
+   *   zona:   el bioma en el que está (DatosBiomas.ORDEN)
+   * El mapa garantiza que se puede llegar andando a todos (generador.js).
+   * Fase 5: el bosque antiguo está desplazado (+1280, +960) px.
    * ------------------------------------------------------------------- */
   const LUGARES = {
-    concejo:     { nombre: 'la casa del concejo', zona: 'camino', x: 420, y: 380, tipos: ['trabajo'] },
-    taller:      { nombre: 'el taller del carretero', zona: 'camino', x: 248, y: 420, tipos: ['trabajo'] },
-    mercado:     { nombre: 'el mercadillo del puente', zona: 'camino', x: 640, y: 414, tipos: ['trabajo', 'reunion'] },
-    huertos:     { nombre: 'los huertos del camino', zona: 'camino', x: 720, y: 444, tipos: ['trabajo'] },
-    plaza:       { nombre: 'la plazuela del camino', zona: 'camino', x: 880, y: 390, tipos: ['reunion', 'paseo'] },
-    posada:      { nombre: 'la posada del Cruce', zona: 'camino', x: 1296, y: 402, tipos: ['reunion'] },
-    encrucijada: { nombre: 'la encrucijada del este', zona: 'camino', x: 1384, y: 420, tipos: ['paseo', 'trabajo'] },
-    estanque:    { nombre: 'la orilla del estanque', zona: 'camino', x: 1280, y: 616, tipos: ['paseo'] },
-    lindero:     { nombre: 'el lindero del oeste', zona: 'bosque', x: 176, y: 408, tipos: ['trabajo', 'paseo'] },
-    aserradero:  { nombre: 'el claro del aserradero', zona: 'bosque', x: 200, y: 560, tipos: ['trabajo'] },
-    lago:        { nombre: 'la orilla del lago', zona: 'bosque', x: 560, y: 776, tipos: ['trabajo', 'paseo'] },
-    zarzal:      { nombre: 'el zarzal espeso', zona: 'bosque', x: 150, y: 700, tipos: ['escondite'] },
-    claro:       { nombre: 'el claro de los susurros', zona: 'claro', x: 784, y: 140, tipos: ['trabajo', 'paseo'] },
-    sendaNorte:  { nombre: 'la senda del norte', zona: 'claro', x: 768, y: 262, tipos: ['paseo'] },
-    ruinas:      { nombre: 'el círculo de piedras', zona: 'ruinas', x: 1040, y: 816, tipos: ['trabajo', 'paseo'] },
-    sendaSur:    { nombre: 'la senda de las ruinas', zona: 'ruinas', x: 1040, y: 620, tipos: ['paseo'] },
-    grieta:      { nombre: 'la grieta de las ruinas', zona: 'ruinas', x: 1150, y: 880, tipos: ['escondite'] },
+    // --- Pueblo ---
+    plaza:         { nombre: 'la plaza del pueblo', zona: 'pueblo', x: 648, y: 1384, tipos: ['reunion', 'paseo'] },
+    posada:        { nombre: 'la posada del Cruce', zona: 'pueblo', x: 872, y: 1256, tipos: ['reunion', 'trabajo'] },
+    mercado:       { nombre: 'el mercado del pueblo', zona: 'pueblo', x: 776, y: 1448, tipos: ['trabajo', 'reunion', 'comercio'] },
+    concejo:       { nombre: 'la casa del concejo', zona: 'pueblo', x: 648, y: 1176, tipos: ['trabajo'] },
+    taller:        { nombre: 'el taller del carretero', zona: 'pueblo', x: 440, y: 1336, tipos: ['trabajo'] },
+    huertos:       { nombre: 'los huertos del pueblo', zona: 'pueblo', x: 424, y: 1704, tipos: ['trabajo', 'paseo'] },
+    puestoGuardia: { nombre: 'el puesto de guardia', zona: 'pueblo', x: 968, y: 1384, tipos: ['trabajo'] },
+    // --- Bosque (el mapa de las fases 1-4, desplazado al centro) ---
+    lindero:       { nombre: 'el lindero del oeste', zona: 'bosque', x: 1456, y: 1368, tipos: ['trabajo', 'paseo'] },
+    aserradero:    { nombre: 'el claro del aserradero', zona: 'bosque', x: 1480, y: 1520, tipos: ['trabajo'] },
+    lago:          { nombre: 'la orilla del lago', zona: 'bosque', x: 1840, y: 1736, tipos: ['trabajo', 'paseo', 'reunion'] },
+    zarzal:        { nombre: 'el zarzal espeso', zona: 'bosque', x: 1430, y: 1660, tipos: ['escondite'] },
+    claro:         { nombre: 'el claro de los susurros', zona: 'bosque', x: 2064, y: 1100, tipos: ['trabajo', 'paseo', 'reunion'] },
+    sendaNorte:    { nombre: 'la senda del norte', zona: 'bosque', x: 2048, y: 1222, tipos: ['paseo'] },
+    circulo:       { nombre: 'el círculo de piedras', zona: 'bosque', x: 2320, y: 1776, tipos: ['trabajo', 'paseo'] },
+    sendaSur:      { nombre: 'la senda de las ruinas', zona: 'bosque', x: 2320, y: 1580, tipos: ['paseo'] },
+    estanque:      { nombre: 'la orilla del estanque', zona: 'bosque', x: 2560, y: 1576, tipos: ['paseo'] },
+    encrucijada:   { nombre: 'la encrucijada del este', zona: 'bosque', x: 2664, y: 1380, tipos: ['paseo', 'trabajo'] },
+    // --- Desierto ---
+    oasis:         { nombre: 'el oasis', zona: 'desierto', x: 3432, y: 1608, tipos: ['reunion', 'paseo'] },
+    caravasar:     { nombre: 'el caravasar', zona: 'desierto', x: 3224, y: 1688, tipos: ['trabajo', 'reunion', 'comercio'] },
+    dunasAltas:    { nombre: 'las dunas altas', zona: 'desierto', x: 3784, y: 1288, tipos: ['trabajo', 'paseo'] },
+    ruinasArena:   { nombre: 'las ruinas de arena', zona: 'desierto', x: 3752, y: 2104, tipos: ['paseo', 'trabajo'] },
+    pozoSeco:      { nombre: 'el pozo seco', zona: 'desierto', x: 3144, y: 1976, tipos: ['escondite'] },
+    // --- Montaña ---
+    refugio:       { nombre: 'el refugio de la montaña', zona: 'montana', x: 1960, y: 376, tipos: ['reunion', 'trabajo'] },
+    cueva:         { nombre: 'la cueva helada', zona: 'montana', x: 2440, y: 360, tipos: ['trabajo', 'escondite'] },
+    lagoHelado:    { nombre: 'el lago helado', zona: 'montana', x: 1672, y: 520, tipos: ['paseo', 'trabajo'] },
+    pasoNorte:     { nombre: 'el paso del norte', zona: 'montana', x: 1192, y: 664, tipos: ['paseo', 'trabajo'] },
+    // --- Ruinas ---
+    puertaRuinas:  { nombre: 'la puerta de las ruinas', zona: 'ruinas', x: 2232, y: 2360, tipos: ['trabajo'] },
+    plazaRota:     { nombre: 'la plaza rota', zona: 'ruinas', x: 2056, y: 2600, tipos: ['reunion', 'paseo', 'comercio'] },
+    escondrijo:    { nombre: 'el escondrijo', zona: 'ruinas', x: 1352, y: 2888, tipos: ['escondite', 'trabajo'] },
+    torreCaida:    { nombre: 'la torre caída', zona: 'ruinas', x: 2824, y: 2744, tipos: ['trabajo', 'paseo'] },
+    biblioteca:    { nombre: 'la biblioteca hundida', zona: 'ruinas', x: 1608, y: 2728, tipos: ['paseo', 'escondite'] },
   };
 
   /* -------------------------------------------------------------------
@@ -64,16 +86,18 @@ const DatosVida = (() => {
    *   monedas   monedas iniciales · sueldo: [mín, máx] al trabajar
    *   comercia  true = vende cosas (mini evento "comercio")
    * Cada personaje la elige con "rutina" en personajes.js.
+   * Si el sitio de reunión cae en otro bioma que su casa, se reúne en el
+   * sitio de reunión más cercano de su bioma (los viajes son largos).
    * ------------------------------------------------------------------- */
   const RUTINAS = {
     mercader:   { manana: 'trabajo', tarde: 'trabajo', noche: 'reunion', trabajo: 'mercado', reunion: 'posada', monedas: 14, sueldo: [2, 4], comercia: true },
     aprendiz:   { manana: 'trabajo', tarde: 'paseo', noche: 'casa', trabajo: 'mercado', reunion: 'plaza', monedas: 4, sueldo: [1, 2] },
-    ladron:     { manana: 'casa', tarde: 'paseo', noche: 'reunion', trabajo: 'encrucijada', reunion: 'posada', monedas: 6, sueldo: [0, 2] },
+    ladron:     { manana: 'casa', tarde: 'paseo', noche: 'reunion', trabajo: 'escondrijo', reunion: 'plazaRota', monedas: 6, sueldo: [0, 2] },
     viajero:    { manana: 'paseo', tarde: 'paseo', noche: 'reunion', trabajo: 'casa', reunion: 'posada', monedas: 9, sueldo: [0, 1] },
     autoridad:  { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'concejo', reunion: 'plaza', monedas: 15, sueldo: [2, 3] },
     curandera:  { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'casa', reunion: 'plaza', monedas: 8, sueldo: [1, 2] },
-    ermitano:   { manana: 'casa', tarde: 'paseo', noche: 'casa', trabajo: 'casa', reunion: 'sendaNorte', monedas: 3, sueldo: [0, 1] },
-    guarda:     { manana: 'trabajo', tarde: 'vigilar', noche: 'trabajo', trabajo: 'ruinas', reunion: 'posada', monedas: 9, sueldo: [1, 2] },
+    ermitano:   { manana: 'casa', tarde: 'paseo', noche: 'casa', trabajo: 'casa', reunion: 'refugio', monedas: 3, sueldo: [0, 1] },
+    guarda:     { manana: 'trabajo', tarde: 'vigilar', noche: 'trabajo', trabajo: 'puertaRuinas', reunion: 'plazaRota', monedas: 9, sueldo: [1, 2] },
     // Oficios de los figurantes (vecinos de relleno para pruebas de rendimiento)
     campesino:  { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'huertos', reunion: 'plaza', monedas: 5, sueldo: [1, 2] },
     lenador:    { manana: 'trabajo', tarde: 'trabajo', noche: 'reunion', trabajo: 'aserradero', reunion: 'posada', monedas: 6, sueldo: [1, 3] },
@@ -81,6 +105,14 @@ const DatosVida = (() => {
     artesano:   { manana: 'trabajo', tarde: 'trabajo', noche: 'reunion', trabajo: 'taller', reunion: 'plaza', monedas: 8, sueldo: [1, 3] },
     posadero:   { manana: 'casa', tarde: 'trabajo', noche: 'trabajo', trabajo: 'posada', reunion: 'posada', monedas: 12, sueldo: [2, 3], comercia: true },
     buhonero:   { manana: 'trabajo', tarde: 'paseo', noche: 'reunion', trabajo: 'plaza', reunion: 'posada', monedas: 10, sueldo: [1, 3], comercia: true },
+    // Fase 5: oficios de los biomas nuevos
+    alguacil:       { manana: 'trabajo', tarde: 'vigilar', noche: 'reunion', trabajo: 'puestoGuardia', reunion: 'posada', monedas: 10, sueldo: [2, 3] },
+    caravanero:     { manana: 'trabajo', tarde: 'trabajo', noche: 'reunion', trabajo: 'caravasar', reunion: 'oasis', monedas: 16, sueldo: [2, 4], comercia: true },
+    guia:           { manana: 'trabajo', tarde: 'paseo', noche: 'reunion', trabajo: 'dunasAltas', reunion: 'caravasar', monedas: 7, sueldo: [1, 3] },
+    cazador:        { manana: 'trabajo', tarde: 'trabajo', noche: 'casa', trabajo: 'pasoNorte', reunion: 'refugio', monedas: 8, sueldo: [1, 3] },
+    minero:         { manana: 'trabajo', tarde: 'trabajo', noche: 'reunion', trabajo: 'cueva', reunion: 'refugio', monedas: 7, sueldo: [1, 3] },
+    saqueador:      { manana: 'casa', tarde: 'trabajo', noche: 'trabajo', trabajo: 'torreCaida', reunion: 'plazaRota', monedas: 9, sueldo: [0, 4] },
+    contrabandista: { manana: 'casa', tarde: 'trabajo', noche: 'trabajo', trabajo: 'plazaRota', reunion: 'plazaRota', monedas: 18, sueldo: [2, 4], comercia: true },
   };
   const RUTINA_POR_DEFECTO = 'campesino';
 
@@ -299,6 +331,7 @@ const DatosVida = (() => {
    *                marcarRecuerdo: 'delatado' },
    *       transferir: { de: 'b', a: 'a', cantidad: [2, 5] | 'deuda' },
    *       deuda: { deudor: 'b', acreedor: 'a', cantidad: [2, 4] | 'transferido' } | { saldar: true },
+   *       objeto: { de: 'b', a: 'a', prob: 0.4 },   // (fase 4) cambia de manos un objeto
    *       sucesos: [{ tipo: 'agresion', autor: 'a', objetivo: 'b', autorOculto, privado, gravedad }],
    *     },
    *   }],
@@ -308,7 +341,7 @@ const DatosVida = (() => {
    * y testigos, y de ahí nacen los rumores.
    * ------------------------------------------------------------------- */
   const OFENSAS = ['robo', 'agresion', 'acusacion', 'traicion', 'chantaje', 'amenaza', 'encarcelamiento', 'desaire', 'deuda'];
-  const DELITOS = ['robo', 'agresion', 'asesinato', 'traicion', 'chantaje'];
+  const DELITOS = ['robo', 'agresion', 'asesinato', 'traicion', 'chantaje', 'allanamiento', 'envenenamiento'];
 
   const MINIEVENTOS = [
     /* ---------- Charla entre amigos (tranquilo, sin ventana) ---------- */
@@ -344,6 +377,7 @@ const DatosVida = (() => {
         { id: 'justo', peso: 3, favorece: 'b', texto: '{b} le compra provisiones a {a} por {monedas} monedas.',
           consecuencias: {
             transferir: { de: 'b', a: 'a', cantidad: [1, 3] },
+            objeto: { de: 'b', a: 'a', prob: 0.4 },
             a: { relaciones: { b: 3 }, emociones: { alegria: 4 } },
             b: { relaciones: { a: 3 }, necesidades: { recursos: -30 } },
           } },
@@ -351,6 +385,7 @@ const DatosVida = (() => {
           texto: '{a} le cobra a {b} el triple de lo que vale ({monedas} monedas). {b} tarda en darse cuenta…',
           consecuencias: {
             transferir: { de: 'b', a: 'a', cantidad: [3, 5] },
+            objeto: { de: 'b', a: 'a', prob: 0.4 },
             b: { relaciones: { a: -12 }, emociones: { rabia: 10 }, necesidades: { recursos: -20 } },
             sucesos: [{ tipo: 'robo', autor: 'a', objetivo: 'b', gravedad: 0.3 }],
           } },
@@ -373,6 +408,7 @@ const DatosVida = (() => {
           texto: '{a} le da {monedas} monedas a {b}, que estaba pasando un mal momento.',
           consecuencias: {
             transferir: { de: 'a', a: 'b', cantidad: [1, 3] },
+            objeto: { de: 'a', a: 'b', prob: 0.4 },
             a: { emociones: { alegria: 6 } },
             b: { necesidades: { recursos: -30 }, emociones: { alegria: 10, tristeza: -10 }, relaciones: { a: 15 } },
             sucesos: [{ tipo: 'ayuda', autor: 'a', objetivo: 'b' }],
@@ -381,6 +417,7 @@ const DatosVida = (() => {
           texto: '{a} le presta {monedas} monedas a {b}. «Ya me las devolverás», le dice, y no sonríe.',
           consecuencias: {
             transferir: { de: 'a', a: 'b', cantidad: [2, 4] },
+            objeto: { de: 'a', a: 'b', prob: 0.4 },
             deuda: { deudor: 'b', acreedor: 'a', cantidad: 'transferido' },
             b: { necesidades: { recursos: -25 }, relaciones: { a: 6 } },
             sucesos: [{ tipo: 'ayuda', autor: 'a', objetivo: 'b' }],
@@ -541,6 +578,7 @@ const DatosVida = (() => {
           texto: 'Mientras {b} se descuida en {lugar}, alguien le vacía la bolsa ({monedas} monedas). {b} no sabe quién ha sido…',
           consecuencias: {
             transferir: { de: 'b', a: 'a', cantidad: [2, 5] },
+            objeto: { de: 'b', a: 'a', prob: 0.4 },
             b: { emociones: { rabia: 15, tristeza: 8 } },
             sucesos: [{ tipo: 'robo', autor: 'a', objetivo: 'b', autorOculto: true }],
           } },
@@ -635,6 +673,7 @@ const DatosVida = (() => {
           texto: '{a} le quita a {b} {monedas} monedas «por lo que me hiciste».',
           consecuencias: {
             transferir: { de: 'b', a: 'a', cantidad: [2, 4] },
+            objeto: { de: 'b', a: 'a', prob: 0.4 },
             a: { emociones: { rabia: -20 } },
             sucesos: [{ tipo: 'robo', autor: 'a', objetivo: 'b' }],
           } },
@@ -681,6 +720,7 @@ const DatosVida = (() => {
           texto: '{a} se aprovecha de la confianza de {b} y le estafa {monedas} monedas. {b} todavía no sospecha de su amig{oa}.',
           consecuencias: {
             transferir: { de: 'b', a: 'a', cantidad: [3, 6] },
+            objeto: { de: 'b', a: 'a', prob: 0.4 },
             sucesos: [{ tipo: 'robo', autor: 'a', objetivo: 'b', autorOculto: true, gravedad: 0.35 }],
           } },
         { id: 'descubierta', peso: 2, pesoPor: { rasgosB: { curiosidad: 2 } }, favorece: 'b',
@@ -742,6 +782,7 @@ const DatosVida = (() => {
           texto: '«Sé lo que hiciste», le susurra {a} a {b}. {b}, pálid{ob}, le paga {monedas} monedas por su silencio.',
           consecuencias: {
             transferir: { de: 'b', a: 'a', cantidad: [2, 5] },
+            objeto: { de: 'b', a: 'a', prob: 0.4 },
             b: { emociones: { miedo: 20, rabia: 15 }, relaciones: { a: -30 } },
             sucesos: [{ tipo: 'chantaje', autor: 'a', objetivo: 'b', privado: true }],
           } },
@@ -799,6 +840,7 @@ const DatosVida = (() => {
           texto: '{a} le desliza {monedas} monedas a {b} «para que vote con cabeza». {b} se las guarda sin decir nada.',
           consecuencias: {
             transferir: { de: 'a', a: 'b', cantidad: [2, 4] },
+            objeto: { de: 'a', a: 'b', prob: 0.4 },
             b: { apoyo: 'a' },
             sucesos: [{ tipo: 'soborno', autor: 'a', objetivo: 'b', privado: true }],
           } },
@@ -873,9 +915,15 @@ const DatosVida = (() => {
       ambicion: { codicia: 0.5, valentia: 0.4 },
     },
     guarda: {
-      nombre: { m: 'guarda', f: 'guarda' }, titulo: 'la guardia de las ruinas', lugar: 'ruinas', autoridad: true,
+      nombre: { m: 'guarda', f: 'guarda' }, titulo: 'la guardia de las ruinas', lugar: 'puertaRuinas', autoridad: true,
       aptitud: { valentia: 1.2, lealtad: 0.6 },
       ambicion: { valentia: 0.5, rencor: 0.3 },
+    },
+    // Fase 5: la justicia del pueblo
+    alguacil: {
+      nombre: { m: 'alguacil', f: 'alguacila' }, titulo: 'el puesto de alguacil', lugar: 'puestoGuardia', autoridad: true,
+      aptitud: { valentia: 1, lealtad: 0.9, sociabilidad: 0.3 },
+      ambicion: { valentia: 0.4, rencor: 0.3, codicia: 0.2 },
     },
   };
 

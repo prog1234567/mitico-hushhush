@@ -382,15 +382,45 @@ const Jugador = (() => {
   /** Coloca al personaje según el perfil y la posición guardada. */
   function crear(perfil, datos) {
     estado.apariencia = { especie: perfil.especie, color: perfil.color };
-    const valida = datos && Number.isFinite(datos.x) && Number.isFinite(datos.y) && Mundo.puedeEstar(datos.x, datos.y);
-    const pos = valida ? datos : Mundo.puntoInicio();
+    // Posición guardada; si cae en un sitio no transitable (p. ej. el mapa ha
+    // cambiado), el suelo libre más cercano; si no hay, el punto de inicio
+    const finita = datos && Number.isFinite(datos.x) && Number.isFinite(datos.y);
+    let pos = Mundo.puntoInicio();
+    if (finita && Mundo.puedeEstar(datos.x, datos.y)) pos = datos;
+    else if (finita) {
+      const s = Mundo.sueloCercano(datos.x, datos.y);
+      if (Mundo.puedeEstar(s.x, s.y)) pos = s;
+    }
     estado.x = pos.x;
     estado.y = pos.y;
     estado.dir = datos && DIRECCIONES.includes(datos.dir) ? datos.dir : 'abajo';
     estado.ruta = [];
+    estado.ritmo = 1;
     estado.distancia = 0;
     estado.frame = 0;
     estado.moviendo = false;
+    Mundo.marcarDestino(null);
+  }
+
+  /** (Fase 5) Recorre una ruta ya calculada a "ritmo" × la velocidad normal (viajes). */
+  function seguirRuta(ruta, ritmo = 1) {
+    estado.ruta = ruta.slice();
+    estado.ritmo = ritmo;
+    Mundo.marcarDestino(ruta[ruta.length - 1]);
+  }
+
+  /** Coloca al personaje en un punto (fin de un viaje, depuración). */
+  function colocar(x, y) {
+    estado.x = x;
+    estado.y = y;
+    detener();
+  }
+
+  function detener() {
+    estado.ruta = [];
+    estado.ritmo = 1;
+    estado.moviendo = false;
+    estado.frame = 0;
     Mundo.marcarDestino(null);
   }
 
@@ -399,6 +429,7 @@ const Jugador = (() => {
     const ruta = Mundo.buscarRuta(estado.x, estado.y, x, y);
     if (!ruta || !ruta.length) return false;
     estado.ruta = ruta;
+    estado.ritmo = 1;
     Mundo.marcarDestino(ruta[ruta.length - 1]);
     return true;
   }
@@ -433,7 +464,7 @@ const Jugador = (() => {
       return false;
     }
 
-    let restante = VELOCIDAD * dt;
+    let restante = VELOCIDAD * (estado.ritmo || 1) * dt;
     while (restante > 0 && estado.ruta.length) {
       const obj = estado.ruta[0];
       const dx = obj.x - estado.x, dy = obj.y - estado.y;
@@ -470,6 +501,7 @@ const Jugador = (() => {
     if (!estado.ruta.length) {
       estado.moviendo = false;
       estado.frame = 0;
+      estado.ritmo = 1;
       Mundo.marcarDestino(null);
       return true;
     }
@@ -501,10 +533,14 @@ const Jugador = (() => {
     get x() { return estado.x; },
     get y() { return estado.y; },
     get dir() { return estado.dir; },
+    get enRuta() { return estado.ruta.length > 0; },
     posicion: () => ({ x: estado.x, y: estado.y }),
     entidad,
     crear,
     irA,
+    seguirRuta,
+    colocar,
+    detener,
     mirarHacia,
     direccionHacia,
     actualizar,

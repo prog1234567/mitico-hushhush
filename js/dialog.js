@@ -119,7 +119,7 @@ const Dialogo = (() => {
       resolver = res;
       escribir(vista.texto, () => {
         const n = pintarOpciones(vista.opciones);
-        pista(n > 1 ? `Elige con el ratón o con las teclas 1–${n}` : 'Elige con el ratón o con la tecla 1');
+        pista(n > 1 ? `Elige con el ratón o con las teclas 1–${Math.min(n, 9)}` : 'Elige con el ratón o con la tecla 1');
       });
     });
   }
@@ -143,9 +143,15 @@ const Dialogo = (() => {
       if (!op.disponible) cuerpo.append(el('span', 'opcion-motivo', op.motivo));
       b.append(cuerpo);
       if (op.probabilidad != null) {
-        const pr = el('span', 'opcion-prob', Math.round(op.probabilidad * 100) + ' %');
+        const separadas = op.descubrir != null;   // fase 4: éxito y descubrimiento
+        const pr = el('span', 'opcion-prob', (separadas ? 'Éxito ' : '') + Math.round(op.probabilidad * 100) + ' %');
         pr.title = 'Probabilidad de que salga bien';
         b.append(pr);
+        if (separadas) {
+          const r = el('span', 'opcion-prob opcion-riesgo', 'Te descubren ' + Math.round(op.descubrir * 100) + ' %');
+          r.title = 'Probabilidad de que alguien sepa que fuiste tú';
+          b.append(r);
+        }
       }
       if (op.disponible) {
         b.addEventListener('click', () => elegir(op.indice));

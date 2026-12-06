@@ -35,9 +35,11 @@
  * CONDICIÓN (todas las claves son opcionales; deben cumplirse todas):
  *   diaMin, diaMax              número de día
  *   momentos: ['manana', 'tarde', 'noche']
- *   zonas: ['bosque']           solo en puntos de interés de esa zona. Sin "zonas"
- *                               el evento puede salir en cualquier sitio, también
- *                               al empezar el día.
+ *   zonas: ['bosque']           solo en puntos de interés de esa zona (= bioma:
+ *                               bosque, pueblo, desierto, montana, ruinas). Sin
+ *                               "zonas" el evento puede salir en cualquier sitio,
+ *                               también al empezar el día.
+ *   puntos: ['fuentePlaza']     (fase 5) solo en ese punto de interés
  *   especies: ['cuervo']        especie del jugador
  *   rol: 'exiliado'             rol oculto (el jugador no lo ve)
  *   rolRevelado: true | false
@@ -86,6 +88,15 @@
  *   efectosComunes: { …EFECTOS… } se aplican elijas la opción que elijas
  *
 
+ * FASE 4 (objetos):
+ *   en CONDICIÓN:  objetos: ['fuego']        llevas algo con esa etiqueta
+ *                  reputacion: ['buscado']   cómo te conoce la zona (heroe, desconocido, sospechoso, buscado)
+ *   en EFECTOS:    gastarObjeto: 'fuego'     gasta un uso del primero con esa etiqueta
+ *                  darObjeto: 'pan' | [ids]  recibes objetos (DatosObjetos)
+ *   en OPCIÓN:     oculta: true              si no cumple los requisitos, no aparece
+ *   en el evento:  variantes: [{ si: CONDICIÓN, actor, titulo, texto, opciones… }]
+ *                  otra versión cuando alguien de quien depende ya no está
+ *
  * OPCIÓN:
  * {
  *   texto: 'Huir',
@@ -104,6 +115,14 @@
  *     fallo: { resultado: '…', efectos: { … } },
  *   },
  * }
+ *
+ * FASE 5 (viajes):
+ *   en el evento:  viaje: true    evento de CAMINO: solo sale al viajar de una zona
+ *                                 a otra (y nunca en otro sitio). Su ctx.zona es la
+ *                                 zona que se está cruzando; ctx.desde / ctx.hacia
+ *                                 son la de salida y la de llegada.
+ *   en EFECTOS:    revelarMapa: true | 'desierto'   descubre en el mapa la zona
+ *                                 del evento (o la indicada)
  *
  * EFECTOS:
  *   stats: { valentia: 5, karma: -3 }  suma (límites -100…100)
@@ -210,21 +229,50 @@ const Contenido = (() => {
    *   coste        → momentos del día que cuesta el viaje
    * ------------------------------------------------------------------- */
   const PUNTOS_INTERES = [
-    { id: 'lindero', nombre: 'Lindero del oeste', x: 136, y: 384, zona: 'bosque',
+    // --- Bosque (los de las fases 1-4, desplazados al centro del mapa) ---
+    { id: 'lindero', nombre: 'Lindero del oeste', x: 1416, y: 1344, zona: 'bosque',
       color: '#9fe08a', probabilidad: 1, coste: 1,
       textoTranquilo: 'Los árboles del lindero crujen al viento. Hoy no hay nada más que ver.' },
-    { id: 'puente', nombre: 'Puente viejo', x: 584, y: 432, zona: 'camino',
+    { id: 'puente', nombre: 'Puente viejo', x: 1864, y: 1392, zona: 'bosque',
       color: '#ffd27a', probabilidad: 1, coste: 1,
       textoTranquilo: 'El río canta bajo las tablas. Nadie cruza ahora mismo.' },
-    { id: 'claroNorte', nombre: 'Claro de los susurros', x: 792, y: 136, zona: 'claro',
+    { id: 'claroNorte', nombre: 'Claro de los susurros', x: 2072, y: 1096, zona: 'bosque',
       color: '#b9a4ff', probabilidad: 1, coste: 1,
       textoTranquilo: 'El claro está en silencio. Demasiado silencio, quizá.' },
-    { id: 'circuloSur', nombre: 'Círculo de piedras', x: 1048, y: 824, zona: 'ruinas',
+    { id: 'circuloSur', nombre: 'Círculo de piedras', x: 2328, y: 1784, zona: 'bosque',
       color: '#8fd9ff', probabilidad: 1, coste: 1,
       textoTranquilo: 'Las piedras están frías y cubiertas de musgo. Nada se mueve.' },
-    { id: 'encrucijada', nombre: 'Encrucijada del este', x: 1384, y: 416, zona: 'camino',
+    { id: 'encrucijada', nombre: 'Encrucijada del este', x: 2664, y: 1376, zona: 'bosque',
       color: '#ffb07a', probabilidad: 1, coste: 1,
       textoTranquilo: 'Tres caminos, ningún viajero. Solo huellas viejas en el barro.' },
+    // --- Pueblo ---
+    { id: 'fuentePlaza', nombre: 'Fuente de la plaza', x: 600, y: 1400, zona: 'pueblo',
+      color: '#7ad0ff', probabilidad: 1, coste: 1,
+      textoTranquilo: 'El agua de la fuente cae sin prisa. Unos niños se salpican y salen corriendo.' },
+    { id: 'tablonConcejo', nombre: 'Tablón del concejo', x: 696, y: 1192, zona: 'pueblo',
+      color: '#f2d27a', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Avisos de siempre: se vende un burro, se busca aprendiz, prohibido pescar en la charca.' },
+    // --- Desierto ---
+    { id: 'oasisPalmeras', nombre: 'Palmeras del oasis', x: 3368, y: 1592, zona: 'desierto',
+      color: '#8ff0c8', probabilidad: 1, coste: 1,
+      textoTranquilo: 'El agua del oasis está tibia. Una lagartija te mira desde una palmera.' },
+    { id: 'costillarDuna', nombre: 'Costillar de la duna', x: 3688, y: 1352, zona: 'desierto',
+      color: '#f0e0b0', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Los huesos de la bestia blanquean al sol. El viento silba entre las costillas.' },
+    // --- Montaña ---
+    { id: 'cuevaHelada', nombre: 'Boca de la cueva helada', x: 2488, y: 360, zona: 'montana',
+      color: '#a8e0ff', probabilidad: 1, coste: 1,
+      textoTranquilo: 'De la cueva sale un aire que corta. Los carámbanos gotean despacio.' },
+    { id: 'mojonCumbre', nombre: 'Mojón de la cumbre', x: 2824, y: 552, zona: 'montana',
+      color: '#ffffff', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Desde el mojón se ve medio mundo: el bosque, las dunas, el humo del pueblo.' },
+    // --- Ruinas ---
+    { id: 'arcoRuinas', nombre: 'Arco de la entrada', x: 2216, y: 2408, zona: 'ruinas',
+      color: '#c8c0b0', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Bajo el arco hay inscripciones gastadas que nadie sabe leer.' },
+    { id: 'bibliotecaHundida', nombre: 'Biblioteca hundida', x: 1608, y: 2664, zona: 'ruinas',
+      color: '#d0a8ff', probabilidad: 1, coste: 1,
+      textoTranquilo: 'Estantes podridos y legajos mojados. Huele a moho y a siglos.' },
   ];
 
   /* -------------------------------------------------------------------
@@ -241,7 +289,7 @@ const Contenido = (() => {
       texto: 'Un gruñido sacude los helechos. Un oso enorme, con una cicatriz cruzándole el hocico, te cierra el paso.\nNo parece tener ganas de charlar.',
       probabilidadBase: 0.5,
       unaSolaVez: false,
-      condiciones: { zonas: ['bosque', 'claro'] },
+      condiciones: { zonas: ['bosque', 'montana'] },
       pesoPorContexto: [
         { si: { momentos: ['noche'] }, multiplicar: 1.4 },
         { si: { stats: { afinidadBosque: { min: 25 } } }, multiplicar: 0.5 }, // el bosque te protege
@@ -275,6 +323,12 @@ const Contenido = (() => {
           resultado: 'Dejas la comida en el suelo y retrocedes despacio. El oso olfatea, come… y te deja pasar.',
         },
         {
+          texto: 'Espantarlo con fuego',
+          requisitos: { objetos: ['fuego'] },
+          efectos: { gastarObjeto: 'fuego', stats: { valentia: 4, afinidadBosque: -2 } },
+          resultado: 'Agitas la llama delante de su hocico. El oso retrocede, gruñe y se pierde entre los helechos.',
+        },
+        {
           texto: 'Hablarle de oso a oso',
           requisitos: { especies: ['oso'] },
           oculta: true,
@@ -294,7 +348,7 @@ const Contenido = (() => {
       texto: 'Una figura de capucha gris te roza al pasar. Cuando te das cuenta, tu bolsa ya no pesa lo mismo.\nBajo la capucha asoman unos bigotes que conoces: es {actor}, la {actorEspecie} {actorOficio}.',
       probabilidadBase: 0.45,
       unaSolaVez: false,
-      condiciones: { zonas: ['camino'], flags: { ladronaAmiga: false }, personajes: { grisela: { estados: ['vivo'] } } },
+      condiciones: { zonas: ['pueblo', 'ruinas'], flags: { ladronaAmiga: false }, personajes: { grisela: { estados: ['vivo'] } } },
       pesoPorContexto: [
         { si: { momentos: ['noche'] }, multiplicar: 1.6 },
         { si: { stats: { fama: { min: 15 } } }, sumar: 0.2 },             // la fama atrae miradas
@@ -333,6 +387,7 @@ const Contenido = (() => {
         {
           texto: 'Gritar «¡Al ladrón!» y llamar a la alcaldesa',
           requisitos: { personajes: { petra: { estados: ['vivo'] } } },
+          oculta: true,
           tirada: {
             etiqueta: 'convencer', base: 0.4, stats: { lealtadPueblos: 0.01 },
             exito: { resultado: 'Petra llega resoplando y agarra a Grisela por la capucha. «Tres días a la sombra, a ver si aprendes».\nRecuperas tus monedas. Grisela te mira como solo se mira a quien no se olvida.',
@@ -405,7 +460,7 @@ const Contenido = (() => {
       texto: 'Entre la niebla flota una figura pálida, de ojos como brasas apagadas. No toca el suelo. Te mira como si te conociera.',
       probabilidadBase: 0.45,
       unaSolaVez: false,
-      condiciones: { diaMin: 3, momentos: ['noche'], zonas: ['claro', 'ruinas', 'bosque'] },
+      condiciones: { diaMin: 3, momentos: ['noche'], zonas: ['bosque', 'ruinas'] },
       pesoPorContexto: [
         { porDia: 0.03 },
         { si: { flags: { hablasteConFantasma: true } }, multiplicar: 0.5 },
@@ -474,6 +529,12 @@ const Contenido = (() => {
           resultado: 'Sigues tu camino. Las luces te observan marchar, un poco decepcionadas.',
         },
         {
+          texto: 'Alzar el amuleto',
+          requisitos: { objetos: ['amuleto'] },
+          efectos: { stats: { afinidadBosque: 8 }, sumarFlags: { monedas: 4 }, darObjeto: 'hierbas' },
+          resultado: 'El amuleto late y las luces se acercan, mansas. Te dejan a los pies un regalo del bosque.',
+        },
+        {
           texto: 'Soplar para apagarlas',
           efectos: { stats: { karma: -4, afinidadBosque: -6 } },
           resultado: 'Se apagan con un chasquido triste. El bosque entero parece contener la respiración.',
@@ -496,7 +557,7 @@ const Contenido = (() => {
       opciones: [
         {
           texto: 'Quedártelo',
-          efectos: { sumarFlags: { monedas: 3, provisiones: 1 }, tiempo: 0 },
+          efectos: { sumarFlags: { monedas: 3 }, darObjeto: 'pan', tiempo: 0 },
           resultado: 'Lo guardas en tu bolsa. Hoy el bosque es generoso.',
         },
         {
@@ -569,7 +630,7 @@ const Contenido = (() => {
       texto: 'Un zorrito muy joven tiene la pata atrapada en un cepo oxidado. Te enseña los dientes, temblando.',
       probabilidadBase: 0.5,
       unaSolaVez: true,
-      condiciones: { zonas: ['bosque', 'claro'], momentos: ['manana', 'tarde'] },
+      condiciones: { zonas: ['bosque'], momentos: ['manana', 'tarde'] },
       pesoPorContexto: [],
       opciones: [
         {
@@ -581,6 +642,12 @@ const Contenido = (() => {
             fallo: { resultado: 'El cepo salta y te muerde la mano. Aun así, el zorrito consigue soltarse.',
                      efectos: { flags: { ayudasteAlZorro: true, herido: true }, stats: { afinidadBosque: 5 }, relaciones: { zorro: 15 } } },
           },
+        },
+        {
+          texto: 'Forzar el cepo con una herramienta',
+          requisitos: { objetos: ['herramienta'] },
+          efectos: { gastarObjeto: 'herramienta', flags: { ayudasteAlZorro: true }, stats: { afinidadBosque: 8, karma: 4 }, relaciones: { zorro: 30 } },
+          resultado: 'Haces palanca con cuidado y el muelle cede sin morder. El zorrito sale cojeando y vuelve la cabeza antes de irse.',
         },
         {
           texto: 'Dejarlo estar',
@@ -601,6 +668,20 @@ const Contenido = (() => {
       titulo: 'El carro de {actor}',
       tipo: 'suerte',
       actor: 'bartolo',
+      // Fase 4: sin Bartolo, su hijo se queda con el carro
+      variantes: [{
+        si: { personajes: { bartolo: { estados: ['muerto', 'huido', 'desaparecido'] } } },
+        actor: 'tobias',
+        titulo: 'El carro sin su dueño',
+        texto: 'El carro de colores avanza despacio. Quien lo guía es {actor}, que no sonríe como antes.\n«Alguien tiene que seguir con esto. ¿Necesitas provisiones?»',
+        pesoPorContexto: [],
+        opciones: [
+          { texto: 'Comprar provisiones (2 monedas)', requisitos: { flags: { monedas: { min: 2 } } }, motivo: 'Necesitas 2 monedas',
+            efectos: { sumarFlags: { monedas: -2, provisiones: 1 }, personajes: { '@actor': { opinion: 3 } }, tiempo: 0 },
+            resultado: 'Cuenta las monedas dos veces, como hacía su padre.' },
+          { texto: 'Despedirte', efectos: { tiempo: 0 }, resultado: 'El carro se aleja en silencio.' },
+        ],
+      }],
       texto: 'Un carro pintado de colores chirría por el camino. {actor}, el {actorEspecie} {actorOficio}, te saluda con el sombrero.\n«¡Provisiones frescas, a buen precio!»',
       probabilidadBase: 0.25,
       unaSolaVez: false,
@@ -922,6 +1003,371 @@ const Contenido = (() => {
           texto: 'No meterte en política',
           efectos: { tiempo: 0, personajes: { '@actor': { opinion: -4, marcas: { pidioApoyo: true } } } },
           resultado: '«Tú te lo pierdes», gruñe. Y se va a buscar votos a otra parte.',
+        },
+      ],
+    },
+
+    /* =================================================================
+     * FASE 5: EVENTOS DE PRUEBA DE LOS PUNTOS DE INTERÉS NUEVOS
+     * (uno por punto; "puntos" hace que solo salgan allí)
+     * ================================================================= */
+    {
+      id: 'pozoDeseos',
+      titulo: 'La fuente de los deseos',
+      tipo: 'suerte',
+      texto: 'Al fondo de la fuente brillan decenas de monedas. Dicen en el pueblo que, si tiras una y pides algo de corazón, la fuente escucha.',
+      probabilidadBase: 0.6,
+      condiciones: { puntos: ['fuentePlaza'] },
+      opciones: [
+        {
+          texto: 'Tirar una moneda y pedir un deseo',
+          requisitos: { flags: { monedas: { min: 1 } } },
+          motivo: 'Necesitas 1 moneda',
+          efectos: { sumarFlags: { monedas: -1 }, tiempo: 0 },
+          tirada: {
+            etiqueta: 'suerte', base: 0.5, stats: { karma: 0.005 },
+            exito: { resultado: 'La moneda cae girando… y al tocar el fondo, la superficie se queda quieta como un espejo. Te sientes ligero.',
+                     efectos: { stats: { karma: 3, fama: 1 }, flags: { deseoPedido: true } } },
+            fallo: { resultado: 'Plof. Nada. Un niño se ríe de ti desde el borde de la plaza.',
+                     efectos: { stats: { fama: -1 } } },
+          },
+        },
+        {
+          texto: 'Pescar alguna moneda cuando nadie mire',
+          tirada: {
+            etiqueta: 'destreza', base: 0.5, flags: { herido: -0.1 },
+            exito: { resultado: 'Metes la mano rápido y sacas tres monedas mojadas. Nadie lo ha visto. Eso crees.',
+                     efectos: { sumarFlags: { monedas: 3 }, stats: { karma: -4 } } },
+            fallo: { resultado: '«¡Eh, tú!». Una vecina te ha visto con el brazo en el agua. Esto se va a saber.',
+                     efectos: { stats: { karma: -3, fama: -4 }, relaciones: { pueblos: -5 } } },
+          },
+        },
+        { texto: 'Seguir tu camino', efectos: { tiempo: 0 }, resultado: 'Los deseos, mejor guardárselos.' },
+      ],
+    },
+    {
+      id: 'pregonPueblo',
+      titulo: 'Un pregón en el tablón',
+      tipo: 'personal',
+      texto: 'Un pregonero clava un pergamino nuevo en el tablón y lo lee a voz en grito: el concejo busca a alguien de fiar para un recado al otro lado del bosque.',
+      probabilidadBase: 0.6,
+      condiciones: { puntos: ['tablonConcejo'] },
+      variantes: [
+        {
+          si: { reputacion: ['buscado', 'sospechoso'] },
+          titulo: 'Tu cara en el tablón',
+          texto: 'Entre los avisos hay un dibujo a carboncillo que se te parece demasiado. Debajo pone «SE BUSCA». El pregonero aún no te ha mirado.',
+          opciones: [
+            {
+              texto: 'Arrancar el aviso',
+              tirada: {
+                etiqueta: 'destreza', base: 0.55,
+                exito: { resultado: 'Lo arrugas y te lo guardas antes de que nadie se dé cuenta.', efectos: { stats: { karma: -1 } } },
+                fallo: { resultado: 'El pregonero te ve hacerlo y empieza a gritar. Sales de la plaza a toda prisa.',
+                         efectos: { stats: { fama: -5 }, relaciones: { pueblos: -6 } } },
+              },
+            },
+            { texto: 'Bajar la cabeza y marcharte', efectos: { tiempo: 0 }, resultado: 'Te alejas con la capucha calada. Por ahora.' },
+          ],
+        },
+      ],
+      opciones: [
+        {
+          texto: 'Ofrecerte para el recado',
+          efectos: { stats: { fama: 3, lealtadPueblos: 3 }, sumarFlags: { monedas: 2 }, flags: { recadoConcejo: true } },
+          resultado: 'El pregonero te apunta en su lista y te adelanta dos monedas. «Que no se diga que el concejo es tacaño».',
+        },
+        {
+          texto: 'Leer los demás avisos',
+          efectos: { tiempo: 0, revelarMapa: 'pueblo' },
+          resultado: 'Entre avisos y rumores, alguien ha dibujado un plano del pueblo con todas sus calles. Ya no te perderás.',
+        },
+        { texto: 'Ignorarlo', efectos: { tiempo: 0 }, resultado: 'Recados, pregones… Que lo haga otro.' },
+      ],
+    },
+    {
+      id: 'espejismo',
+      titulo: 'Un oasis dentro del oasis',
+      tipo: 'sobrenatural',
+      texto: 'Al otro lado del agua ves otro oasis, más verde, con una figura que te saluda. Parpadeas y sigue ahí. Parpadeas otra vez y la figura se ha acercado.',
+      probabilidadBase: 0.6,
+      condiciones: { puntos: ['oasisPalmeras'] },
+      opciones: [
+        {
+          texto: 'Mirar con atención',
+          tirada: {
+            etiqueta: 'percibir', base: 0.45, stats: { afinidadBosque: 0.008 },
+            exito: { resultado: 'Es un espejismo… pero señala hacia el este, a unas dunas donde el viento ha destapado algo brillante. Allí encuentras una bolsita.',
+                     efectos: { sumarFlags: { monedas: 4 }, stats: { valentia: 1 } } },
+            fallo: { resultado: 'Caminas hacia la figura un buen rato. Cuando te das cuenta estás lejos del agua y con la boca seca.',
+                     efectos: { tiempo: 1, sumarFlags: { provisiones: -1 } } },
+          },
+        },
+        {
+          texto: 'Saludar a la figura',
+          efectos: { stats: { afinidadBosque: 3, karma: 1 } },
+          resultado: 'La figura inclina la cabeza y se deshace en el aire caliente. Te queda una sensación extraña de haber sido reconocido.',
+        },
+        { texto: 'Mojarte la cara y no hacer caso', efectos: { tiempo: 0 }, resultado: 'Con el agua fresca en la cara, el espejismo desaparece.' },
+      ],
+    },
+    {
+      id: 'huesosAntiguos',
+      titulo: 'Entre las costillas',
+      tipo: 'suerte',
+      texto: 'La arena se ha movido durante la noche y entre las costillas de la bestia asoma el borde de un cofre pequeño.',
+      probabilidadBase: 0.6,
+      condiciones: { puntos: ['costillarDuna'] },
+      opciones: [
+        {
+          texto: 'Cavar con la pala',
+          requisitos: { objetos: ['cavar'] },
+          efectos: { gastarObjeto: 'cavar', darObjeto: 'anillo' },
+          resultado: 'Desentierras el cofre en un momento. Dentro, envuelto en un trapo, hay un anillo de plata.',
+        },
+        {
+          texto: 'Cavar con las manos',
+          tirada: {
+            etiqueta: 'destreza', base: 0.4, stats: { valentia: 0.005 },
+            exito: { resultado: 'Te sangran los dedos, pero el cofre sale. Dentro hay unas monedas antiguas.', efectos: { sumarFlags: { monedas: 3 } } },
+            fallo: { resultado: 'La arena se desmorona y el cofre se hunde más. Algo te pica en la mano.', efectos: { flags: { herido: true } } },
+          },
+        },
+        { texto: 'Dejarlo estar', efectos: { tiempo: 0 }, resultado: 'Hay cosas que el desierto esconde por algo.' },
+      ],
+    },
+    {
+      id: 'ecoCueva',
+      titulo: 'El eco que contesta',
+      tipo: 'sobrenatural',
+      texto: 'Gritas un «¿hola?» hacia la cueva. El eco tarda en volver… y cuando vuelve, no dice «hola»: dice tu nombre, {nombre}.',
+      probabilidadBase: 0.6,
+      condiciones: { puntos: ['cuevaHelada'] },
+      opciones: [
+        {
+          texto: 'Entrar con una antorcha',
+          requisitos: { objetos: ['fuego'] },
+          efectos: { gastarObjeto: 'fuego', stats: { valentia: 5, afinidadBosque: 4 }, darObjeto: 'amuleto' },
+          resultado: 'Al fondo, sobre una piedra helada, hay un amuleto de madera viva. Late un poco, como si te hubiera esperado.',
+        },
+        {
+          texto: 'Contestar al eco',
+          tirada: {
+            etiqueta: 'convencer', base: 0.5, stats: { afinidadBosque: 0.01 },
+            exito: { resultado: 'Hablas un rato con el eco. Te cuenta cosas de la montaña que nadie más sabe.', efectos: { stats: { afinidadBosque: 5 }, revelarMapa: 'montana' } },
+            fallo: { resultado: 'El eco se ríe con tu voz. Sales de allí con escalofríos.', efectos: { stats: { valentia: -3 } } },
+          },
+        },
+        { texto: 'Alejarte despacio', efectos: { tiempo: 0 }, resultado: 'Mejor no responder a las cuevas que saben tu nombre.' },
+      ],
+    },
+    {
+      id: 'aludMontana',
+      titulo: '¡Alud!',
+      tipo: 'amenaza',
+      texto: 'Un crujido sordo, arriba. La nieve de la ladera se despega como una sábana y empieza a bajar hacia el mojón.',
+      probabilidadBase: 0.6,
+      condiciones: { puntos: ['mojonCumbre'] },
+      opciones: [
+        {
+          texto: 'Correr hacia las rocas',
+          tirada: {
+            etiqueta: 'huir', base: 0.55, flags: { herido: -0.2 },
+            exito: { resultado: 'Te pegas a una roca justo a tiempo. El alud pasa rugiendo a un palmo.', efectos: { stats: { valentia: 3 } } },
+            fallo: { resultado: 'La nieve te alcanza y te arrastra ladera abajo. Sales a rastras, magullado y helado.', efectos: { flags: { herido: true }, tiempo: 1 } },
+          },
+        },
+        {
+          texto: 'Agarrarte al mojón con la cuerda',
+          requisitos: { objetos: ['cuerda'] },
+          efectos: { gastarObjeto: 'cuerda', stats: { valentia: 4, fama: 2 } },
+          resultado: 'Te atas al mojón y aguantas. Cuando pasa el alud, la montaña está en silencio y tú sigues allí.',
+        },
+      ],
+    },
+    {
+      id: 'guardianPiedra',
+      titulo: 'El guardián del arco',
+      tipo: 'sobrenatural',
+      texto: 'Una de las estatuas del arco gira la cabeza con un chirrido de piedra. «Nadie entra sin contestar», dice. «¿Qué es lo que se rompe al nombrarlo?».',
+      probabilidadBase: 0.6,
+      condiciones: { puntos: ['arcoRuinas'] },
+      opciones: [
+        {
+          texto: '«El silencio»',
+          efectos: { stats: { afinidadBosque: 3, fama: 2 }, sumarFlags: { monedas: 3 } },
+          resultado: 'La estatua asiente. A sus pies se abre una losa con unas monedas viejas. «Pasa, sabio».',
+        },
+        {
+          texto: '«Una promesa»',
+          tirada: {
+            etiqueta: 'convencer', base: 0.4, stats: { karma: 0.006 },
+            exito: { resultado: 'La estatua duda. «No es la respuesta… pero es verdad». Te deja pasar.', efectos: { stats: { karma: 2 } } },
+            fallo: { resultado: 'La estatua ruge y te empuja con un viento helado. Caes de espaldas entre los escombros.', efectos: { flags: { herido: true } } },
+          },
+        },
+        { texto: 'Salir corriendo', efectos: { stats: { valentia: -2 }, tiempo: 0 }, resultado: 'Oyes reírse a la piedra a tu espalda.' },
+      ],
+    },
+    {
+      id: 'tesoroRuinas',
+      titulo: 'Un legajo seco',
+      tipo: 'suerte',
+      texto: 'Entre estantes podridos encuentras un cofre de cuero que el agua no ha tocado. Tiene un cierre viejo.',
+      probabilidadBase: 0.6,
+      condiciones: { puntos: ['bibliotecaHundida'] },
+      opciones: [
+        {
+          texto: 'Forzar el cierre con la ganzúa',
+          requisitos: { objetos: ['ganzua'] },
+          efectos: { gastarObjeto: 'ganzua', darObjeto: 'mapaViejo', revelarMapa: 'ruinas' },
+          resultado: 'Clic. Dentro hay un mapa viejo de las ruinas, con pasadizos que no conocías.',
+        },
+        {
+          texto: 'Romperlo a golpes',
+          tirada: {
+            etiqueta: 'luchar', base: 0.5,
+            exito: { resultado: 'El cuero cede. Hay un fajo de cartas y unas monedas.', efectos: { darObjeto: 'cartas', sumarFlags: { monedas: 2 } } },
+            fallo: { resultado: 'Con el estruendo se te cae encima medio estante. Nada grave… casi.', efectos: { flags: { herido: true } } },
+          },
+        },
+        { texto: 'Dejarlo donde estaba', efectos: { tiempo: 0 }, resultado: 'Ya habrá otro que se atreva.' },
+      ],
+    },
+
+    /* =================================================================
+     * FASE 5: EVENTOS DE CAMINO (solo al viajar entre zonas)
+     * ctx.zona = la zona que se cruza; la probabilidad de que pase algo la
+     * ponen ConfigMundo.viaje.probEvento (por zona) y porMomento.
+     * ================================================================= */
+    {
+      id: 'viajeBandidos',
+      titulo: 'Bandidos en el camino',
+      tipo: 'amenaza',
+      viaje: true,
+      texto: 'Dos figuras con pañuelos en la cara salen de detrás de unas rocas. «La bolsa o el pellejo, viajero».',
+      probabilidadBase: 0.5,
+      pesoPorContexto: [
+        { si: { momentos: ['noche'] }, multiplicar: 1.8 },
+        { si: { zonas: ['ruinas'] }, multiplicar: 1.7 },
+        { si: { zonas: ['desierto'] }, multiplicar: 1.2 },
+        { si: { zonas: ['pueblo'] }, multiplicar: 0.4 },   // cerca del pueblo hay guardias
+      ],
+      opciones: [
+        {
+          texto: 'Pelear',
+          efectos: { tiempo: 0 },
+          tirada: {
+            etiqueta: 'luchar', base: 0.4, stats: { valentia: 0.012 }, flags: { herido: -0.2 },
+            exito: { resultado: 'Te lanzas contra el primero y el segundo sale corriendo. El camino es tuyo.', efectos: { stats: { valentia: 5, fama: 3 }, tiempo: 0 } },
+            fallo: { resultado: 'Te dan una paliza y te vacían los bolsillos.', efectos: { flags: { herido: true }, sumarFlags: { monedas: -4 }, tiempo: 0 } },
+          },
+        },
+        {
+          texto: 'Huir campo a través',
+          efectos: { tiempo: 0 },
+          tirada: {
+            etiqueta: 'huir', base: 0.55, flags: { herido: -0.2 },
+            exito: { resultado: 'Te pierdes entre los matorrales. Cuando dejas de oírlos, retomas el camino.', efectos: { tiempo: 0 } },
+            fallo: { resultado: 'Te alcanzan. Se llevan lo que llevas encima y te dejan tirado.', efectos: { sumarFlags: { monedas: -3 }, tiempo: 0 } },
+          },
+        },
+        {
+          texto: 'Pagar (2 monedas)',
+          requisitos: { flags: { monedas: { min: 2 } } },
+          efectos: { sumarFlags: { monedas: -2 }, stats: { valentia: -2 }, tiempo: 0 },
+          resultado: 'Cuentan las monedas, se ríen y te dejan pasar.',
+        },
+      ],
+    },
+    {
+      id: 'viajeTormenta',
+      titulo: 'Se echa encima una tormenta',
+      tipo: 'amenaza',
+      viaje: true,
+      texto: 'El cielo se pone negro de golpe. Empieza a llover con tanta fuerza que no ves el camino.',
+      probabilidadBase: 0.45,
+      pesoPorContexto: [
+        { si: { zonas: ['desierto', 'montana'] }, multiplicar: 1.8 },
+      ],
+      variantes: [
+        { si: { zonas: ['desierto'] }, titulo: 'Tormenta de arena',
+          texto: 'Una pared de arena avanza por el horizonte. En un momento el sol desaparece y el viento te arranca la capucha.' },
+        { si: { zonas: ['montana'] }, titulo: 'Ventisca',
+          texto: 'La nieve empieza a caer de lado. El viento aúlla entre los riscos y ya no sabes dónde está el camino.' },
+        { si: { zonas: ['ruinas'] }, titulo: 'Niebla espesa',
+          texto: 'Una niebla blanca sube de entre las piedras. Las ruinas desaparecen a tu alrededor; solo oyes tus pasos… y alguno más.' },
+      ],
+      opciones: [
+        {
+          texto: 'Refugiarte y esperar',
+          efectos: { tiempo: 1, stats: { valentia: -1 } },
+          resultado: 'Te acurrucas hasta que pasa lo peor. Has perdido un buen rato, pero sigues entero.',
+        },
+        {
+          texto: 'Seguir adelante',
+          efectos: { tiempo: 0 },
+          tirada: {
+            etiqueta: 'huir', base: 0.5, stats: { valentia: 0.008 }, flags: { herido: -0.15 },
+            exito: { resultado: 'Avanzas a ciegas, pero sin perder el rumbo. Llegas empapado y orgulloso.', efectos: { stats: { valentia: 3 }, tiempo: 0 } },
+            fallo: { resultado: 'Te pierdes, caes y das vueltas durante horas.', efectos: { flags: { herido: true }, tiempo: 1 } },
+          },
+        },
+      ],
+    },
+    {
+      id: 'viajeViajero',
+      titulo: 'Otro viajero',
+      tipo: 'personal',
+      viaje: true,
+      texto: 'Un viajero con la mochila llena de cacharros se sienta a descansar junto al camino y te hace sitio. «¿Hacia dónde vas?».',
+      probabilidadBase: 0.5,
+      pesoPorContexto: [
+        { si: { momentos: ['noche'] }, multiplicar: 0.5 },
+      ],
+      opciones: [
+        {
+          texto: 'Compartir tus provisiones',
+          requisitos: { flags: { provisiones: { min: 1 } } },
+          efectos: { sumarFlags: { provisiones: -1 }, stats: { karma: 4, fama: 2 }, relaciones: { pueblos: 4 }, revelarMapa: true, tiempo: 0 },
+          resultado: 'Coméis juntos. Antes de irse, te dibuja en el polvo cómo es la zona a la que vas.',
+        },
+        {
+          texto: 'Charlar un rato',
+          efectos: { revelarMapa: true, tiempo: 0 },
+          resultado: 'Te cuenta por dónde ha venido y qué hay más adelante. Ahora sabes mejor dónde pisas.',
+        },
+        {
+          texto: 'Seguir sin pararte',
+          efectos: { tiempo: 0 },
+          resultado: 'Le saludas con la cabeza y sigues tu camino.',
+        },
+      ],
+    },
+    {
+      id: 'viajeHallazgo',
+      titulo: 'Algo junto al camino',
+      tipo: 'suerte',
+      viaje: true,
+      texto: 'En la cuneta, medio tapado por el polvo, hay un fardo que alguien perdió.',
+      probabilidadBase: 0.4,
+      pesoPorContexto: [
+        { si: { momentos: ['manana'] }, multiplicar: 1.3 },
+      ],
+      opciones: [
+        {
+          texto: 'Abrirlo',
+          efectos: { tiempo: 0 },
+          tirada: {
+            etiqueta: 'percibir', base: 0.6,
+            exito: { resultado: 'Dentro hay comida y una antorcha. ¡Qué suerte!', efectos: { darObjeto: ['pan', 'antorcha'], tiempo: 0 } },
+            fallo: { resultado: 'Solo trapos viejos… y una avispa muy enfadada.', efectos: { stats: { valentia: -1 }, tiempo: 0 } },
+          },
+        },
+        {
+          texto: 'Dejarlo por si vuelve su dueño',
+          efectos: { stats: { karma: 3 }, tiempo: 0 },
+          resultado: 'Lo apartas del camino para que no se pise. Ojalá alguien haga lo mismo por ti algún día.',
         },
       ],
     },

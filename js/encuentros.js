@@ -330,7 +330,8 @@ const Encuentros = (() => {
     if (P.relacionBC && c) f += P.relacionBC * Mente.relacion(b, c);
     if (P.fiabilidad) f += P.fiabilidad * ((enc.fiabilidad != null ? enc.fiabilidad : 1) - 0.5);
     w *= Math.max(0.05, f);
-    if (res.muerte) w *= Director.permiteMuerte() ? Director.letalidad() : 0;
+    // Fase 4: quien va armado hace más probable el peor desenlace
+    if (res.muerte) w *= Director.permiteMuerte() ? Director.letalidad() * (Inventario.lleva(a, 'arma') ? 1.4 : 1) : 0;
     return w;
   }
 
@@ -364,6 +365,13 @@ const Encuentros = (() => {
         vidaDe(de).monedas -= n;
         vidaDe(a).monedas += n;
         ctx.monedas = n;
+      }
+    }
+    if (cons.objeto) {
+      const o = cons.objeto, de = R(o.de), a = R(o.a);
+      if (de && a && Estado.aleatorio() < (o.prob != null ? o.prob : 1)) {
+        const x = Inventario.traspasar(de, a);
+        if (x) ctx.objeto = x.id;
       }
     }
     if (cons.deuda) {
@@ -482,6 +490,7 @@ const Encuentros = (() => {
     if (res) {
       aplicarConsecuencias(res.consecuencias, enc.roles, enc.lugar, ctx);
       texto = formatear(res.texto, enc.roles, { lugar: enc.lugar.nombre, monedas: ctx.monedas, cargo: enc.cargo });
+      if (ctx.objeto) texto += ` (Cambia de manos: ${Inventario.nombre(ctx.objeto)}.)`;
       const justicia = justiciaInmediata(ctx, enc.roles, enc.lugar);
       if (justicia) texto += ' ' + justicia;
     } else {

@@ -7,6 +7,8 @@
  * Mente y Habitantes (personajes), Vida (su vida autónoma), Flujo (días, eventos y charlas),
  * Dialogo y UI (pantallas). Gestiona la entrada del ratón, el guardado
  * automático y el paso entre pantallas.
+ * Fase 5: un click en otra zona (bioma) no camina sin más: propone un
+ * viaje (Flujo.viajar). Durante el viaje, un click lo adelanta.
  * ===================================================================== */
 
 const Juego = (() => {
@@ -24,6 +26,7 @@ const Juego = (() => {
   let ultimoDestino = 0;
   let objetivoPunto = null;        // punto de interés hacia el que se camina
   let objetivoPersonaje = null;    // { id, tipo: 'personaje'|'restos' } hacia el que se camina
+  let objetivoObjeto = null;       // objeto del suelo hacia el que se camina (fase 4)
 
   function iniciar() {
     lienzo = document.getElementById('lienzo-juego');
@@ -49,6 +52,7 @@ const Juego = (() => {
     Ayuda.iniciar();
     Inicio.iniciar();
     Minimapa.iniciar({ alViajar: viajarA, puedeAbrir: () => !entradaBloqueada() });
+    PanelInventario.iniciar({ guardar });
     Tutorial.iniciar({ guardar, bloqueado: () => entradaBloqueada() });
     Flujo.configurar({
       guardar,
@@ -78,7 +82,7 @@ const Juego = (() => {
     const p = Perfiles.obtener(id);
     if (!p) { UI.mostrarPantalla('perfiles'); return; }
 
-    UI.mostrarCarga(true, 'Despertando el bosque…');
+    UI.mostrarCarga(true, Mundo.generado ? 'Despertando el bosque…' : 'Creando el mundo…');
     // Pequeña espera para que se pinte el mensaje antes de generar el mundo
     setTimeout(() => {
       Mundo.preparar();
@@ -91,8 +95,10 @@ const Juego = (() => {
       // volver a activar en el menú)
       Exploracion.normalizar(partida).tutorial.activo = esNueva;
       Jugador.crear(perfil, partida.jugador);
+      Viaje.ajustarZona();
       objetivoPunto = null;
       objetivoPersonaje = null;
+      objetivoObjeto = null;
 
       UI.prepararHUD(perfil, partida);
       UI.mostrarPantalla('juego');
@@ -152,6 +158,8 @@ const Juego = (() => {
     lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
 
     lienzo.addEventListener('pointerdown', (e) => {
+      // Fase 5: durante un viaje, un click llega ya al final del tramo
+      if (enPartida && e.button === 0 && Viaje.enMarcha && !Dialogo.abierto) { Viaje.saltar(); return; }
       if (entradaBloqueada() || e.button !== 0) return;
       punteroPulsado = true;
       try { lienzo.setPointerCapture(e.pointerId); } catch (err) { /* sin acción */ }
@@ -185,9 +193,11 @@ const Juego = (() => {
     const punto = bloqueada || hab ? null : PuntosInteres.puntoEn(m.x, m.y);
     Habitantes.resaltar(hab ? hab.id : null);
     PuntosInteres.resaltar(punto ? punto.id : null);
-    lienzo.style.cursor = hab || punto ? 'pointer' : '';
+    const suelo = bloqueada || hab || punto ? null : Inventario.sueloEn(m.x, m.y);
+    lienzo.style.cursor = hab || punto || suelo ? 'pointer' : '';
     let texto = null;
-    if (hab) texto = hab.etiqueta;
+    if (suelo) texto = Mente.capitalizar(Inventario.nombre(suelo.id));
+    else if (hab) texto = hab.etiqueta;
     else if (punto) texto = punto.nombre + (PuntosInteres.visitadoHoy(punto) ? ' · visitado hoy' : '');
     UI.etiquetaPunto(texto ? { texto, x: clientX, y: clientY } : null);
   }
@@ -207,13 +217,35 @@ const Juego = (() => {
     const hab = Habitantes.personajeEn(p.x, p.y);
     // Click en un punto de interés: se camina hasta su base
     const punto = hab ? null : PuntosInteres.puntoEn(p.x, p.y);
-    const destino = (hab && Habitantes.destinoPara(hab.id, Jugador.x, Jugador.y)) || punto || p;
+    const suelo = hab || punto ? null : Inventario.sueloEn(p.x, p.y);
+    const destino = (hab && Habitantes.destinoPara(hab.id, Jugador.x, Jugador.y)) || punto || suelo || p;
+
+    // Fase 5: el destino está en otra zona → es un viaje (cuesta tiempo y hay que confirmarlo)
+    if (Mundo.biomaEn(destino.x, destino.y) !== Viaje.zonaActual()) {
+      if (!conEfecto) { Viaje.pistaOtraZona(); return; }   // arrastrando no se viaja
+      Mundo.efectoClick(destino.x, destino.y, true);
+      punteroPulsado = false;
+      Flujo.viajar(destino.x, destino.y, () => alLlegarDeViaje(hab, punto, suelo));
+      return;
+    }
+
     const ok = Jugador.irA(destino.x, destino.y);
+    objetivoObjeto = ok ? suelo : null;
     objetivoPunto = ok ? punto : null;
     objetivoPersonaje = ok ? hab : null;
     // Fase 3B: el personaje te espera en vez de seguir con lo suyo
     if (ok && hab && hab.tipo === 'personaje') Habitantes.retener(hab.id);
     if (conEfecto) Mundo.efectoClick(destino.x, destino.y, ok);
+  }
+
+  /** Tras un viaje a otro sitio: lo que se iba a hacer allí (visitar, hablar, recoger). */
+  function alLlegarDeViaje(hab, punto, suelo) {
+    if (punto && PuntosInteres.cercaDe(punto, Jugador.x, Jugador.y)) Flujo.visitarPunto(punto);
+    else if (suelo && Math.hypot(suelo.x - Jugador.x, suelo.y - Jugador.y) <= 24) Flujo.recogerObjeto(suelo.n);
+    else if (hab && Habitantes.cercaDe(hab.id, Jugador.x, Jugador.y)) {
+      if (hab.tipo === 'restos') Flujo.examinarRestos(hab.id);
+      else Flujo.hablarCon(hab.id);
+    }
   }
 
   /* ---------- Bucle principal ---------- */
@@ -224,7 +256,8 @@ const Juego = (() => {
 
     if (enPartida) {
       const llego = Jugador.actualizar(dt);
-      const foco = Jugador.posicion();
+      Viaje.actualizar();
+      const foco = { x: Jugador.x, y: Jugador.y, dir: Jugador.dir };
       PuntosInteres.actualizar(dt);
       Habitantes.actualizar(dt, foco);
       Vida.actualizar(dt);   // tumbas que encuentras al pasar (fase 3B)
@@ -234,8 +267,14 @@ const Juego = (() => {
       Avisos.actualizar(dt);
       Tutorial.actualizar(dt);
       UI.marcarDiario(Vida.noticiasNuevas());
+      // Fase 4: si te buscan y te ven, te paran
+      if (!entradaBloqueada()) {
+        Justicia.actualizar(dt);
+        Flujo.justiciaPendiente();
+      }
+      if (Viaje.enMarcha) { objetivoPunto = null; objetivoObjeto = null; objetivoPersonaje = null; }
       Mundo.dibujar(
-        [Jugador.entidad, ...PuntosInteres.entidades(), ...Habitantes.entidades()],
+        [Jugador.entidad, ...PuntosInteres.entidades(), ...Habitantes.entidades(), ...Inventario.entidades()],
         foco, PuntosInteres.luces());
 
       // Al llegar a un punto de interés se dispara su evento
@@ -243,6 +282,11 @@ const Juego = (() => {
         const punto = objetivoPunto;
         objetivoPunto = null;
         if (PuntosInteres.cercaDe(punto, Jugador.x, Jugador.y)) Flujo.visitarPunto(punto);
+      }
+      if (llego && objetivoObjeto) {
+        const o = objetivoObjeto;
+        objetivoObjeto = null;
+        if (Math.hypot(o.x - Jugador.x, o.y - Jugador.y) <= 24) Flujo.recogerObjeto(o.n);
       }
       // Al llegar junto a un personaje se habla con él (o se examinan sus restos)
       if (llego && objetivoPersonaje) {

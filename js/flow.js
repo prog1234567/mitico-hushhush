@@ -7,6 +7,7 @@
  *   hablarCon(id)       al llegar junto a un personaje (conversacion.js)
  *   examinarRestos(id)  al llegar a los restos de un personaje muerto
  *   descansar()         dejar pasar un momento del día
+ *   viajar(x, y)        fase 5: ir a otra zona (cuesta momentos; ver viaje.js)
  *   (interno) intervenir()  fase 3B: dos vecinos tienen un encuentro cerca
  *                       del jugador y este decide qué hacer (encuentros.js)
  *
@@ -15,6 +16,8 @@
  *     decisión que se tome allí, el "tiempo" de la opción (1 por defecto).
  *   - Tras la noche empieza el día siguiente: transición + posible evento.
  *   - Al acabar la noche del último día se llama a mostrarFinal().
+ *   - (Fase 5) Moverse dentro de una zona es gratis; viajar a otra cuesta
+ *     momentos según la distancia andando (ConfigMundo.viaje).
  *
  * Solo se ejecuta una secuencia a la vez ("ocupado"). Si el jugador sale
  * a perfiles a mitad, cancelar() la interrumpe; lo pendiente queda en el
@@ -27,6 +30,7 @@ const Flujo = (() => {
   let ocupado = false;
   let generacion = 0;   // cambia al cancelar: invalida las secuencias en curso
   let acciones = {};    // { guardar(), alTerminarPartida() }
+  let despertarForzado = null;   // depuración: fija cuánto ha despertado el bosque
 
   function configurar(callbacks) { acciones = callbacks; }
 
@@ -37,6 +41,20 @@ const Flujo = (() => {
     if (!Estado.partida) return;
     UI.actualizarJuego(Estado.vistaHUD());
     Mundo.fijarMomento(Estado.partida.momento, inmediato);
+    Mundo.fijarDespertar(despertarDelBosque());
+    Viaje.actualizarHUD();
+  }
+
+  /**
+   * Fase 5: cuánto ha despertado el bosque (0..1). Crece con los días y
+   * con tu afinidad con el bosque (ConfigMundo.despertar).
+   */
+  function despertarDelBosque() {
+    if (despertarForzado !== null) return despertarForzado;
+    const p = Estado.partida, D = ConfigMundo.despertar;
+    const dias = p.diasTotales > 1 ? (p.dia - 1) / (p.diasTotales - 1) : 1;
+    const afinidad = Math.max(0, p.stats.afinidadBosque || 0) / 100;
+    return Util.limitar(dias * D.porDia + afinidad * D.porAfinidad, 0, 1);
   }
 
   /* ---------- Secuencias (una a la vez, cancelables) ---------- */
@@ -69,6 +87,7 @@ const Flujo = (() => {
   function cancelar() {
     generacion++;
     ocupado = false;
+    Viaje.cancelar();
     Dialogo.cerrarTodo();
   }
 
@@ -86,6 +105,9 @@ const Flujo = (() => {
       // Reanudar una escena entre vecinos que se quedó sin decidir (fase 3B)
       if (Vida.intervencionPendiente()) await intervenir(gen);
 
+      // Fase 5: un viaje que se quedó a medias (se cerró el juego por el camino)
+      if (p.viaje.enCurso) { await terminarViajePendiente(gen); return; }
+
       // Reanudar un evento que se quedó a medias (con su lugar y su personaje)
       if (p.eventoPendiente) {
         const pend = p.eventoPendiente;
@@ -100,6 +122,7 @@ const Flujo = (() => {
       // Tiempo que quedó sin aplicar tras una decisión
       if (p.tiempoPendiente > 0) { await pasarTiempo(p.tiempoPendiente, gen); return; }
 
+      await atenderJusticia(gen);
       // Partida nueva (o guardado antiguo sin diario): empieza el día
       if (!p.historial.length) await empezarDia(gen);
     });
@@ -122,6 +145,7 @@ const Flujo = (() => {
 
     // Lo que pase al amanecer ocurre donde está el jugador (para los testigos)
     const ctx = { origen: 'dia', zona: null, x: Jugador.x, y: Jugador.y, probabilidad: Motor.probabilidadInicioDia() };
+    Viaje.actualizarHUD();
     const ev = Motor.sortearEvento(ctx);
     guardar(); // el generador aleatorio ha avanzado
     if (ev) await ejecutarEvento(ev, 0, ctx, gen);
@@ -134,7 +158,9 @@ const Flujo = (() => {
   async function ejecutarEvento(ev, tiempoExtra, ctxBase, gen) {
     const p = Estado.partida;
     // Personaje del evento: si ya no puede protagonizarlo (murió, huyó…), no ocurre
-    const ctx = Motor.prepararContexto(ev, ctxBase);
+    let ctx = Motor.prepararContexto(ev, ctxBase);
+    // Fase 4: un evento guardado cuyo protagonista ha muerto se cancela
+    if (ctx && ctx.actor && Mente.estado(ctx.actor) && Mente.estado(ctx.actor).estado === 'muerto') ctx = null;
     if (!ctx) {
       p.eventoPendiente = null;
       await pasarTiempo(tiempoExtra, gen);
@@ -159,7 +185,7 @@ const Flujo = (() => {
   /** Lo del contexto que hace falta guardar para reanudar un evento. */
   function contextoGuardable(ctx) {
     const res = {};
-    for (const k of ['zona', 'x', 'y', 'actor', 'eventoActor', 'recuerdoId', 'recuerdoTexto', 'fuente', 'fuenteId', 'recuerdoFalso']) {
+    for (const k of ['zona', 'x', 'y', 'actor', 'eventoActor', 'recuerdoId', 'recuerdoTexto', 'fuente', 'fuenteId', 'recuerdoFalso', 'punto', 'desde', 'hacia']) {
       if (ctx[k] !== undefined && ctx[k] !== null) res[k] = ctx[k];
     }
     return res;
@@ -177,6 +203,8 @@ const Flujo = (() => {
     // Fase 3B: algo ha pasado entre vecinos delante del jugador
     if (!r.terminada && Vida.intervencionPendiente()) await intervenir(gen);
     if (r.terminada) { await mostrarFinal(gen); return; }
+    await atenderJusticia(gen);
+    if (p.terminada) return;
     if (r.diasPasados > 0) { await empezarDia(gen); return; }
     if (p.momento !== antes) {
       if (p.momento === 'noche') Avisos.mostrar('Ha empezado la noche', 'noche');
@@ -212,6 +240,105 @@ const Flujo = (() => {
     else { const s = Mundo.sueloCercano(x, y); Jugador.irA(s.x, s.y); }
   }
 
+  /* =================================================================
+   * FASE 4: justicia, acciones, comercio, regalos y cuerpos
+   * ================================================================= */
+
+  /** Interrogatorios, arrestos, venganzas y chantajes pendientes. */
+  async function atenderJusticia(gen) {
+    if (!Justicia.pendiente() || Estado.partida.terminada) return;
+    const quien = Justicia.pendiente().quien;
+    if (!Mente.estado(quien) || Mente.estado(quien).estado !== 'vivo') {
+      Estado.partida.justicia.pendiente = null;
+      return;
+    }
+    Habitantes.senalar([quien], 'pendiente');
+    const indice = await esperar(Dialogo.mostrarEvento(Justicia.vista()), gen);
+    const res = Justicia.responder(indice);
+    actualizarVista();
+    guardar();
+    await esperar(Dialogo.mostrarResultado(res), gen);
+    Dialogo.cerrarVentana();
+    if (res.alejarse) alejarse({ x: res.alejarse.x + 8, y: res.alejarse.y + 8 });
+    if (res.carcel) await cumplirCondena(res.carcel, gen);
+  }
+
+  /** Los días de calabozo pasan sin que puedas hacer nada. */
+  async function cumplirCondena(dias, gen) {
+    const r = Vida.simularRapido(dias * Estado.MOMENTOS.length);
+    actualizarVista(true);
+    guardar();
+    if (r.terminada || Estado.partida.terminada) { await mostrarFinal(gen); return; }
+    await empezarDia(gen);
+  }
+
+  /** Lanza lo pendiente de justicia fuera de otra secuencia (lo llama main.js). */
+  function justiciaPendiente() {
+    if (!ocupado && !Dialogo.abierto && Justicia.pendiente()) secuencia((gen) => atenderJusticia(gen));
+  }
+
+  /** Submenú de acciones. @returns {boolean} true si se hizo algo */
+  async function menuAcciones(id, sobre, gen) {
+    for (;;) {
+      const { ids, vista } = Acciones.vistaAcciones(id, sobre);
+      const accion = ids[await esperar(Dialogo.mostrarEvento(vista), gen)];
+      if (!accion) return false;
+      let inst = null;
+      if (DatosAcciones.ACCIONES[accion].objeto !== 'no') {
+        const o = Acciones.vistaObjetos(accion, id);
+        const k = await esperar(Dialogo.mostrarEvento(o.vista), gen);
+        if (k == null || k >= o.lista.length) continue;
+        inst = o.lista[k];
+      }
+      const res = Acciones.intentar(accion, id, inst);
+      Estado.partida.tiempoPendiente = res.tiempo;
+      actualizarVista();
+      guardar();
+      await esperar(Dialogo.mostrarResultado(res), gen);
+      Dialogo.cerrarVentana();
+      if (res.tiempo) await pasarTiempo(res.tiempo, gen);
+      else await atenderJusticia(gen);
+      return true;
+    }
+  }
+
+  /** Comprar, vender o regalar. @returns {string} lo último que ha pasado */
+  async function menuObjetos(id, modo, gen) {
+    let aviso = modo === 'regalo' ? '¿Qué le das?' : '¿Hacemos trato?';
+    for (;;) {
+      const filas = [];
+      if (modo === 'comercio') {
+        for (const inst of Inventario.ofrece(id)) {
+          const n = Inventario.precio(id, inst, true);
+          filas.push({ texto: `Comprar ${Inventario.nombre(inst.id)} (${n})`, motivo: Inventario.monedas() < n ? 'No te llega' : !Inventario.libre() ? 'No te cabe' : '', hacer: () => Inventario.comprar(id, inst) });
+        }
+        for (const inst of Inventario.lista()) {
+          const n = Inventario.precio(id, inst, false);
+          filas.push({ texto: `Vender ${Inventario.nombre(inst.id)} (+${n})`, motivo: Mente.estado(id).vida.monedas < n ? 'No puede pagarlo' : '', hacer: () => Inventario.vender(id, inst) });
+        }
+      } else {
+        for (const inst of Inventario.lista()) filas.push({ texto: `Regalar ${Inventario.nombre(inst.id)}`, motivo: '', hacer: () => Inventario.regalar(id, inst) });
+      }
+      const opciones = filas.map((f, indice) => ({ indice, texto: f.texto, disponible: !f.motivo, motivo: f.motivo, probabilidad: null }));
+      opciones.push({ indice: filas.length, texto: 'Volver', disponible: true, motivo: '', probabilidad: null });
+      const i = await esperar(Dialogo.mostrarEvento({
+        id: 'trato-' + id, titulo: Mente.nombre(id), tipoNombre: modo === 'regalo' ? 'Regalo' : 'Comercio', tipoColor: '#d9a640',
+        texto: `${aviso}\nTus monedas: ${Inventario.monedas()}`, opciones,
+      }), gen);
+      if (!filas[i]) return aviso;
+      aviso = filas[i].hacer();
+      actualizarVista();
+      guardar();
+    }
+  }
+
+  /** Al llegar a un objeto del suelo. */
+  function recogerObjeto(n) {
+    if (ocupado) return;
+    const texto = Inventario.recoger(n);
+    if (texto) { UI.mostrarAviso(texto); guardar(); }
+  }
+
   /** Al llegar a un punto de interés. */
   function visitarPunto(punto) {
     secuencia(async (gen) => {
@@ -225,7 +352,7 @@ const Flujo = (() => {
 
       const coste = punto.coste != null ? punto.coste : 1;
       const ctx = {
-        origen: 'punto', zona: punto.zona, x: punto.x, y: punto.y,
+        origen: 'punto', zona: punto.zona, punto: punto.id, x: punto.x, y: punto.y,
         probabilidad: punto.probabilidad != null ? punto.probabilidad : 1,
       };
       const ev = Motor.sortearEvento(ctx);
@@ -241,6 +368,85 @@ const Flujo = (() => {
         await pasarTiempo(coste, gen);
       }
     });
+  }
+
+  /* =================================================================
+   * FASE 5: VIAJES ENTRE ZONAS
+   * ================================================================= */
+  /**
+   * Viajar a (x, y), que está en otra zona: confirma (coste, llegada y
+   * avisos), recorre el camino, quizá un evento de camino y pasa el tiempo.
+   * @param {Function} [alLlegar] se llama al terminar el viaje (p. ej. visitar el punto)
+   * @param {boolean} [sinConfirmar] depuración: salta la confirmación
+   */
+  function viajar(x, y, alLlegar = null, sinConfirmar = false) {
+    let llegado = false;
+    return secuencia(async (gen) => {
+      const plan = Viaje.planificar(x, y);
+      if (!plan) { if (Jugador.irA(x, y)) llegado = true; return; }
+      if (plan.error) { UI.mostrarAviso(plan.error); return; }
+      if (!sinConfirmar) {
+        const i = await esperar(Dialogo.mostrarEvento(Viaje.vistaConfirmacion(plan)), gen);
+        Dialogo.cerrarVentana();
+        if (i !== 0) return;
+      }
+      await hacerViaje(plan, gen);
+      llegado = true;
+    }).then(() => { if (llegado && alLlegar) alLlegar(); });
+  }
+
+  async function esperarMarcha(promesa, gen) {
+    await promesa;
+    if (gen !== generacion) throw CANCELADO;
+  }
+
+  async function hacerViaje(plan, gen) {
+    const p = Estado.partida;
+    p.viaje.enCurso = { desde: plan.desde, hacia: plan.hacia, x: Math.round(plan.x), y: Math.round(plan.y), momentos: plan.momentos, evento: false };
+    Estado.registrar({ tipo: 'viaje', titulo: `Te pones en camino hacia ${DatosBiomas.enFrase(plan.hacia)}` });
+    guardar();
+    Avisos.mostrar(`De camino ${DatosBiomas.conPreposicion('a', plan.hacia)}… (pulsa para adelantar)`, 'viaje');
+
+    // Primer tramo, hasta donde puede pasar algo
+    const [ida, resto] = Viaje.partirRuta(plan.origen, plan.ruta, plan.fEvento);
+    await esperarMarcha(Viaje.recorrer(ida), gen);
+
+    // Evento de camino (según la zona que se cruza, el momento y la duración)
+    const ctx = {
+      origen: 'viaje', zona: plan.zonaEvento, desde: plan.desde, hacia: plan.hacia,
+      x: Jugador.x, y: Jugador.y, probabilidad: plan.probEvento,
+    };
+    p.viaje.enCurso.evento = true;
+    const ev = Motor.sortearEvento(ctx);
+    guardar();
+    if (ev) await ejecutarEvento(ev, 0, ctx, gen);
+    if (p.terminada) return;
+
+    await esperarMarcha(Viaje.recorrer(resto), gen);
+    p.viaje.enCurso = null;
+    Viaje.fijarZona(plan.hacia);
+    Estado.registrar({ tipo: 'viaje', titulo: `Llegas ${DatosBiomas.conPreposicion('a', plan.hacia)}` });
+    p.tiempoPendiente = plan.momentos;
+    guardar();
+    await pasarTiempo(plan.momentos, gen);
+  }
+
+  /** Al cargar a mitad de un viaje: se llega al destino y pasa el tiempo. */
+  async function terminarViajePendiente(gen) {
+    const p = Estado.partida, v = p.viaje.enCurso;
+    if (p.eventoPendiente) {
+      const pend = p.eventoPendiente;
+      const ev = Motor.porId(pend.id);
+      p.eventoPendiente = null;
+      if (ev) await ejecutarEvento(ev, 0, Object.assign({ origen: 'viaje', zona: pend.zona }, pend.contexto || {}), gen);
+    }
+    const s = Mundo.sueloCercano(v.x, v.y);
+    Jugador.colocar(s.x, s.y);
+    Mundo.centrarCamara(s.x, s.y);
+    p.viaje.enCurso = null;
+    Viaje.fijarZona(v.hacia);
+    guardar();
+    await pasarTiempo(v.momentos, gen);
   }
 
   /**
@@ -264,6 +470,11 @@ const Flujo = (() => {
       for (;;) {
         const indice = await esperar(Dialogo.mostrarEvento(Conversacion.vista(id, texto)), gen);
         const r = Conversacion.responder(id, indice, lugar);
+        if (r.submenu === 'acciones') {
+          if (await menuAcciones(id, 'vivo', gen)) { Dialogo.cerrarVentana(); return; }
+          continue;
+        }
+        if (r.submenu) { texto = await menuObjetos(id, r.submenu, gen); continue; }
         p.tiempoPendiente = r.tiempo || 0;
         actualizarVista();
         guardar();
@@ -286,6 +497,13 @@ const Flujo = (() => {
       const st = Mente.estado(id), d = Mente.definicion(id);
       if (!st || st.estado !== 'muerto') return;
       const cuando = st.estadoDesde;
+      const cuerpo = Justicia.cuerpo(id);
+      if (cuerpo && cuerpo.estado === 'expuesto') {
+        Jugador.mirarHacia(st.ubicacion.x, st.ubicacion.y);
+        await menuAcciones(id, 'cuerpo', gen);
+        Dialogo.cerrarVentana();
+        return;
+      }
       await esperar(Dialogo.mostrarMensaje({
         titulo: `Restos de ${d.nombre}`,
         texto: `Tierra removida y dos palos atados en cruz. Aquí yace ${d.nombre}, ${Mente.nombreEspecie(id)} ${d.oficio}.\n` +
@@ -365,6 +583,30 @@ const Flujo = (() => {
         'Depuracion.noticias()                     → las noticias del diario con su fiabilidad',
         'Depuracion.cronica()                      → lo que pasó de verdad entre vecinos (y si te enteraste)',
         'Depuracion.cargos()                       → titulares, disputas y sucesiones',
+        '',
+        '— Objetos, acciones y justicia (fase 4) —',
+        'Depuracion.objetos()                      → lista de objetos',
+        'Depuracion.dar("veneno", 2)               → te da objetos',
+        'Depuracion.quitar("veneno")               → te quita uno (sin parámetro: todo)',
+        'Depuracion.monedas(50)                    → suma (o resta) monedas',
+        'Depuracion.inventario("bartolo")          → lo que lleva, guarda en casa y sus monedas',
+        'Depuracion.forzar("exito"|"fallo"|null, true|false|null) → resultado y si te ven',
+        'Depuracion.probabilidades("bartolo")      → éxito y descubrimiento de cada acción',
+        'Depuracion.sospechas()                    → delitos, sospechas, cuerpos y asuntos pendientes',
+        'Depuracion.reputacion()                   → fama por zona (con "pueblo", -50 la fija)',
+        '',
+        '— Mapa grande, biomas y viajes (fase 5) —',
+        'Depuracion.donde()                        → bioma, zona actual, casilla y lugar más cercano',
+        'Depuracion.biomas()                       → biomas, tamaño, lugares y puntos de cada uno',
+        'Depuracion.teletransportar("desierto")    → te lleva a un bioma (o a x, y en px; o a un lugar: "posada")',
+        'Depuracion.viaje("montana")               → fuerza un viaje a ese bioma (sin confirmar; 2º parámetro: evento de camino)',
+        'Depuracion.eventosViaje("ruinas")         → probabilidad y peso de los eventos de camino en una zona',
+        'Depuracion.verMapa(true)                  → muestra todo el mapa sin niebla (false: vuelve la niebla)',
+        'Depuracion.rendimiento()                  → fps, ms de dibujo, trozos de terreno, coste de rutas',
+        'Depuracion.medidor()                      → activa/desactiva el medidor en pantalla',
+        'Depuracion.rutas(100)                     → prueba N búsquedas de ruta al azar y mide su coste',
+        'Depuracion.despertar(0.8)                 → fija cuánto ha despertado el bosque (null: el normal)',
+        'Depuracion.mapa()                         → avisos del generador y datos del mapa',
       ].join('\n'));
     },
     estado() { console.log(JSON.parse(JSON.stringify(Estado.partida))); return Estado.partida; },
@@ -629,6 +871,160 @@ const Flujo = (() => {
       console.table(t);
       return t;
     },
+
+    /* ---------- Fase 4 ---------- */
+    objetos() {
+      const t = DatosObjetos.LISTA.map((o) => ({ id: o.id, nombre: o.nombre, etiquetas: o.etiquetas.join(', '), precio: o.precio, usos: o.usos, rareza: o.rareza }));
+      console.table(t);
+      return t;
+    },
+    dar(id, n = 1) {
+      if (!DatosObjetos.porId(id)) return `No existe el objeto "${id}" (Depuracion.objetos())`;
+      let k = 0;
+      while (k < n && Inventario.dar(id)) k++;
+      guardar();
+      return `Recibes ${k} × ${Inventario.nombre(id)}${k < n ? ' (no cabe más)' : ''}`;
+    },
+    quitar(id = null) {
+      if (!id) Estado.partida.inventario.length = 0;
+      else if (!Inventario.quitar(Inventario.buscarId(id))) return 'No lo llevas';
+      guardar();
+      return 'ok';
+    },
+    monedas(n = 10) { Inventario.sumarMonedas(n); actualizarVista(); guardar(); return Inventario.monedas(); },
+    inventario(id) {
+      const st = Mente.estado(id);
+      if (!st) return `No existe el personaje "${id}"`;
+      const ver = (l) => l.map((i) => i.id + (i.robadoA ? ` (robado a ${i.robadoA})` : '')).join(', ') || '—';
+      const r = { encima: ver(st.inventario), casa: ver(st.casa), monedas: st.vida.monedas, duerme: Acciones.dormido(id) };
+      console.log(r);
+      return r;
+    },
+    forzar(resultado = null, visto = null) {
+      Acciones.forzado.exito = resultado === 'exito' ? true : resultado === 'fallo' ? false : null;
+      Acciones.forzado.visto = typeof visto === 'boolean' ? visto : null;
+      return `Éxito: ${resultado || 'normal'} · Visto: ${visto === null ? 'normal' : visto}`;
+    },
+    probabilidades(id) {
+      if (!Mente.estado(id)) return `No existe el personaje "${id}"`;
+      const t = Object.entries(DatosAcciones.ACCIONES).filter(([, a]) => a.sobre === 'vivo').map(([k]) => {
+        const m = Acciones.mejorOpcion(k, id);
+        return { accion: k, con: m && m.inst ? m.inst.id : '—', exito: m ? Math.round(m.pr.exito * 100) : null, descubrir: m ? Math.round(m.pr.descubrir * 100) : null };
+      });
+      console.log('Estados:', Acciones.estadosDe(null, id).join(', '));
+      console.table(t);
+      return t;
+    },
+    sospechas() {
+      const t = Justicia.vistaSospechas();
+      console.table(t);
+      console.log({ cuerpos: Estado.partida.justicia.cuerpos, venenos: Estado.partida.justicia.venenos, pendiente: Justicia.pendiente() });
+      return t;
+    },
+    reputacion(zona = null, valor = null) {
+      if (zona && valor !== null) { Justicia.zona(zona).valor = Util.limitar(valor, -100, 100); guardar(); }
+      const t = Justicia.vistaReputacion();
+      console.table(t);
+      return t;
+    },
+
+    /* ---------- Fase 5: mapa grande, biomas y viajes ---------- */
+    donde() {
+      const x = Math.round(Jugador.x), y = Math.round(Jugador.y);
+      const l = Agendas.lugarCercano(x, y);
+      const r = {
+        bioma: Mundo.biomaEn(x, y), zonaActual: Viaje.zonaActual(), px: [x, y],
+        casilla: [Math.floor(x / Mundo.TS), Math.floor(y / Mundo.TS)],
+        lugarCercano: l ? `${l.nombre} (${Math.round(Math.hypot(l.x - x, l.y - y))} px)` : '—',
+        reputacion: Justicia.estadoReputacion(Viaje.zonaActual()),
+      };
+      console.log(r);
+      return r;
+    },
+    biomas() {
+      const m = Mundo.dimensiones();
+      const cuenta = {};
+      for (let ty = 0; ty < m.alto; ty++) for (let tx = 0; tx < m.ancho; tx++) {
+        const b = DatosBiomas.ORDEN[Mundo.biomaCasilla(tx, ty)];
+        cuenta[b] = (cuenta[b] || 0) + 1;
+      }
+      const t = DatosBiomas.ORDEN.map((id) => ({
+        id, nombre: DatosBiomas.nombre(id), casillas: cuenta[id] || 0,
+        porcentaje: Math.round((cuenta[id] || 0) / (m.ancho * m.alto) * 100) + ' %',
+        lugares: Object.values(DatosVida.LUGARES).filter((l) => l.zona === id).length,
+        puntos: Contenido.PUNTOS_INTERES.filter((p) => p.zona === id).length,
+        personajes: Mente.IDS.filter((pid) => Mente.estado(pid).ubicacion.zona === id).length,
+        reputacion: Justicia.estadoReputacion(id),
+      }));
+      console.table(t);
+      return t;
+    },
+    teletransportar(destino, y = null) {
+      if (ocupado) return 'Cierra antes la ventana abierta';
+      let x = null, yy = null;
+      if (Number.isFinite(destino) && Number.isFinite(y)) { x = destino; yy = y; }
+      else if (DatosVida.LUGARES[destino]) { x = DatosVida.LUGARES[destino].x; yy = DatosVida.LUGARES[destino].y; }
+      else if (DatosBiomas.BIOMAS[destino]) {
+        // El primer lugar de ese bioma (o el centro de su semilla principal)
+        const l = Object.values(DatosVida.LUGARES).find((q) => q.zona === destino);
+        const s = DatosBiomas.SEMILLAS.find((q) => q.bioma === destino);
+        if (l) { x = l.x; yy = l.y; } else { x = s.x * Mundo.TS; yy = s.y * Mundo.TS; }
+      } else return `Destinos: un bioma (${DatosBiomas.ORDEN.join(', ')}), un lugar (${Object.keys(DatosVida.LUGARES).join(', ')}) o x, y en px`;
+      const s = Mundo.sueloCercano(x, yy);
+      Jugador.colocar(s.x, s.y);
+      Mundo.centrarCamara(s.x, s.y);
+      Estado.partida.viaje.zona = Mundo.biomaEn(s.x, s.y);
+      Viaje.fijarZona(Estado.partida.viaje.zona);
+      guardar();
+      return Depuracion.donde();
+    },
+    viaje(bioma, conEvento = null) {
+      if (ocupado) return 'Cierra antes la ventana abierta';
+      if (!DatosBiomas.BIOMAS[bioma]) return `Biomas: ${DatosBiomas.ORDEN.join(', ')}`;
+      if (bioma === Viaje.zonaActual()) return 'Ya estás en esa zona';
+      const l = Object.values(DatosVida.LUGARES).filter((q) => q.zona === bioma)
+        .sort((a, b) => Math.hypot(a.x - Jugador.x, a.y - Jugador.y) - Math.hypot(b.x - Jugador.x, b.y - Jugador.y))[0];
+      if (!l) return 'No hay lugares en ese bioma';
+      Motor.forzarViaje = conEvento;   // true: siempre hay evento · false: nunca · null: normal
+      viajar(l.x, l.y, null, true).then(() => { Motor.forzarViaje = null; });
+      return `Viajando a ${l.nombre}…`;
+    },
+    eventosViaje(zona = Viaje.zonaActual()) {
+      const ctx = { origen: 'viaje', zona, x: Jugador.x, y: Jugador.y };
+      const t = Contenido.EVENTOS.filter((ev) => ev.viaje).map((ev) => ({
+        id: ev.id, elegible: Motor.esElegible(ev, ctx), peso: Number(Motor.peso(ev, ctx).toFixed(3)),
+      }));
+      console.log(`Probabilidad de evento al cruzar ${DatosBiomas.enFrase(zona)} ahora (1 momento): ${Math.round(Viaje.probabilidadEvento(zona, 1) * 100)} %`);
+      console.table(t);
+      return t;
+    },
+    verMapa(activo = true) {
+      Exploracion.verTodo = !!activo;
+      Minimapa.repintar();
+      return activo ? 'Mapa completo sin niebla (solo en esta sesión)' : 'Vuelve la niebla';
+    },
+    rendimiento() {
+      const e = Mundo.estadisticas();
+      console.log(e);
+      console.table({ terreno: e.terreno, rutas: { busquedas: e.rutas.busquedas, msMedia: e.rutas.msMedia, peorMs: +e.rutas.peorMs.toFixed(2), nodosMedia: e.rutas.nodosMedia, regiones: e.rutas.regiones, islas: e.rutas.islas } });
+      return e;
+    },
+    medidor(activo) { return Mundo.mostrarMedidor(activo) ? 'Medidor visible (arriba a la izquierda)' : 'Medidor oculto'; },
+    rutas(n = 100) {
+      const r = Rutas.medir(n, Math.floor(Math.random() * 1e6));
+      console.log(r);
+      return r;
+    },
+    despertar(valor = null) {
+      despertarForzado = valor === null ? null : Util.limitar(Number(valor), 0, 1);
+      actualizarVista();
+      return `Bosque despierto: ${Mundo.despertar.toFixed(2)}${despertarForzado === null ? ' (el normal)' : ' (forzado)'}`;
+    },
+    mapa() {
+      const r = { dimensiones: Mundo.dimensiones(), decorados: Mundo.decoradosMapa().length, inicio: Mundo.puntoInicio(), estadisticas: Mundo.estadisticas() };
+      console.log(r);
+      return r;
+    },
   };
 
   return {
@@ -638,6 +1034,9 @@ const Flujo = (() => {
     hablarCon,
     examinarRestos,
     descansar,
+    viajar,
+    recogerObjeto,
+    justiciaPendiente,
     cancelar,
     mostrarFinal,
     actualizarVista,

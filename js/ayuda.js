@@ -19,6 +19,7 @@ const Ayuda = (() => {
       ['Click en un cristal', 'Ir a ese punto de interés.'],
       ['J', 'Diario y noticias del día.'],
       ['M', 'Mapa grande. Click en una zona descubierta para ir.'],
+      ['I', 'Inventario: usar, soltar y combinar objetos.'],
       ['H o ?', 'Esta ayuda.'],
       ['Esc', 'Cerrar la ventana abierta o abrir el menú.'],
       ['Espacio / 1–9', 'En las ventanas: avanzar el texto / elegir opción.'],
@@ -46,13 +47,23 @@ const Ayuda = (() => {
       ['Monedas y provisiones', 'Lo que llevas encima.'],
     ] },
     { titulo: 'El tiempo', parrafos: [
-      'Cada día tiene mañana, tarde y noche. Caminar no gasta tiempo: lo gastan visitar un punto de interés, las decisiones, ayudar a alguien y «Descansar» (en el menú). Tras la noche amanece un día nuevo, hasta el 30. El juego se guarda solo.',
+      'Cada día tiene mañana, tarde y noche. Caminar dentro de una zona no gasta tiempo: lo gastan viajar a otra zona, visitar un punto de interés, las decisiones, ayudar a alguien y «Descansar» (en el menú). Tras la noche amanece un día nuevo, hasta el 30. El juego se guarda solo.',
+    ] },
+    { titulo: 'Objetos y consecuencias', parrafos: [
+      'Recoge lo que veas en el suelo, compra, regala… o toma lo que no es tuyo. En una charla, «Otras acciones» muestra la probabilidad de que salga bien y la de que te descubran. De noche muchos duermen y hay menos testigos.',
+      'Si nadie te ve, nadie lo sabe, pero quedan pruebas. La guardia investiga y cada zona se forma su propia opinión de ti.',
     ] },
     { titulo: 'El mapa', filas: [
       ['Punto blanco', 'Tú. El recuadro es lo que ves en pantalla.'],
       ['Rombos', 'Puntos de interés descubiertos.'],
       ['Puntos rosas', 'Vecinos que ves ahora o que ya conoces.'],
       ['Zona oscura', 'Aún sin explorar.'],
+      ['Líneas claras', 'Caminos y calzadas entre zonas.'],
+    ] },
+    { titulo: 'Zonas y viajes', parrafos: [
+      'El mundo tiene cinco zonas: el bosque, el pueblo, el desierto, la montaña nevada y las ruinas. Arriba ves en cuál estás y qué fama tienes allí.',
+      'Moverte dentro de tu zona es gratis. Para ir a otra, haz click en ella (en el mundo o en el mapa grande): verás cuántos momentos cuesta, cuándo llegarás y los riesgos antes de confirmar. Por el camino pueden salirte bandidos, tormentas o encuentros. Haz click durante el viaje para saltar el tramo.',
+      'Cada zona juzga a su manera: en el pueblo hay guardia y la justicia es dura; en las ruinas nadie pregunta y lo robado se vende mejor. Los precios y el trato también cambian.',
     ] },
   ];
 

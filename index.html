@@ -129,6 +129,7 @@
         <canvas id="hud-momento-icono" width="11" height="11" aria-hidden="true"></canvas>
         <span id="hud-dia-texto">Día 1 / 30</span>
         <span id="hud-momento" class="hud-momento">Mañana</span>
+        <span id="hud-zona" class="hud-zona" title="Zona en la que estás y tu fama en ella"></span>
       </div>
       <div class="hud-derecha">
         <nav id="hud-accesos" class="hud-accesos" aria-label="Accesos">
@@ -142,6 +143,9 @@
           </button>
           <button id="btn-mapa" class="acceso" type="button" data-texto="Mapa (M)" aria-label="Mapa">
             <canvas width="13" height="13" data-icono="mapa"></canvas>
+          </button>
+          <button id="btn-inventario" class="acceso" type="button" data-texto="Inventario (I)" aria-label="Inventario">
+            <canvas width="13" height="13" data-icono="inventario"></canvas>
           </button>
           <button id="btn-ayuda" class="acceso" type="button" data-texto="Ayuda (H)" aria-label="Ayuda">
             <canvas width="13" height="13" data-icono="ayuda"></canvas>
@@ -176,7 +180,12 @@
           <li><i style="background:#f4a3c0"></i>Vecino</li>
           <li><i style="background:#367d9c"></i>Agua</li>
           <li><i style="background:#26502e"></i>Bosque</li>
+          <li><i style="background:#76a04a"></i>Pueblo</li>
+          <li><i style="background:#dfb46c"></i>Desierto</li>
+          <li><i style="background:#dde6ec"></i>Montaña</li>
+          <li><i style="background:#6d7560"></i>Ruinas</li>
           <li><i style="background:#b09062"></i>Camino</li>
+          <li><i style="background:#a19b90"></i>Empedrado</li>
           <li><i style="background:#8e5a32"></i>Puente</li>
           <li><i style="background:#141d24"></i>Sin explorar</li>
         </ul>
@@ -224,6 +233,19 @@
         <div id="noticias-lista" class="diario-lista oculta"></div>
         <div class="acciones">
           <button id="btn-cerrar-diario" class="boton" type="button">Cerrar (J)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inventario (tecla I) -->
+    <div id="panel-inventario" class="modal oculta" role="dialog" aria-modal="true" aria-label="Inventario">
+      <div class="marco modal-caja inventario-caja">
+        <h2 class="seccion-titulo">Inventario</h2>
+        <p id="inventario-resumen" class="inventario-resumen"></p>
+        <div id="inventario-lista" class="inventario-lista"></div>
+        <p id="inventario-mensaje" class="inventario-mensaje" aria-live="polite"></p>
+        <div class="acciones">
+          <button id="btn-cerrar-inventario" class="boton" type="button">Cerrar (I)</button>
         </div>
       </div>
     </div>
@@ -302,11 +324,19 @@
 
   <!-- Scripts (el orden importa: cada módulo usa los anteriores) -->
   <script src="js/profiles.js"></script>
+  <script src="js/config-mundo.js"></script>
+  <script src="js/datos-biomas.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/decorados.js"></script>
+  <script src="js/generador.js"></script>
+  <script src="js/rutas.js"></script>
+  <script src="js/pintor-terreno.js"></script>
+  <script src="js/ambiente.js"></script>
   <script src="js/player.js"></script>
   <script src="js/events.js"></script>
   <script src="js/personajes.js"></script>
-  <script src="js/config-mundo.js"></script>
+  <script src="js/objetos.js"></script>
+  <script src="js/datos-acciones.js"></script>
   <script src="js/datos-vida.js"></script>
   <script src="js/state.js"></script>
   <script src="js/mente.js"></script>
@@ -316,6 +346,10 @@
   <script src="js/director.js"></script>
   <script src="js/encuentros.js"></script>
   <script src="js/vida.js"></script>
+  <script src="js/inventario.js"></script>
+  <script src="js/justicia.js"></script>
+  <script src="js/acciones.js"></script>
+  <script src="js/panel-inventario.js"></script>
   <script src="js/habitantes.js"></script>
   <script src="js/conversacion.js"></script>
   <script src="js/exploracion.js"></script>
@@ -326,6 +360,7 @@
   <script src="js/ayuda.js"></script>
   <script src="js/tutorial.js"></script>
   <script src="js/inicio.js"></script>
+  <script src="js/viaje.js"></script>
   <script src="js/flow.js"></script>
   <script src="js/main.js"></script>
 </body>
