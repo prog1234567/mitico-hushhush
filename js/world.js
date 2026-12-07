@@ -363,6 +363,7 @@ const Mundo = (() => {
 
     limitarCamara();
     Ambiente.redimensionar(W, H);
+    if (typeof Clima !== 'undefined') Clima.redimensionar(W, H);
   }
 
   function limitarCamara() {
@@ -655,15 +656,19 @@ const Mundo = (() => {
     const chimeneas = [];
     for (const d of decoVisibles) {
       const ch = d.info.chimenea;
-      if (ch) chimeneas.push({ x: d.x + ch.x, y: d.y + ch.y });
+      // Fase 9C: solo echa humo si hay alguien en casa
+      if (ch && (!(typeof VidaAmbiental !== 'undefined') || VidaAmbiental.chimeneaEncendida(d))) chimeneas.push({ x: d.x + ch.x, y: d.y + ch.y });
     }
     Ambiente.actualizar(dt, {
       objetivo: pesosVista(), dcx, dcy, foco, chimeneas,
       biomaFoco: foco ? biomaEn(foco.x, foco.y) : null,
     });
+    if (typeof Clima !== 'undefined') Clima.actualizar(dt, { dcx, dcy });
 
     relojHojas += dt;
-    if (relojHojas > 0.4) {
+    // Fase 9C: con viento caen más hojas
+    const vientoHojas = typeof Clima !== 'undefined' ? Clima.viento : 0.2;
+    if (relojHojas > 0.4 / (0.6 + vientoHojas * 1.6)) {
       relojHojas = 0;
       if (particulas.length < 200) emitirHoja();
     }
@@ -686,7 +691,15 @@ const Mundo = (() => {
     const detras = foco && info.copa &&
       Math.abs(foco.x - d.x) < semi && foco.y < d.y - 2 && foco.y > d.y - info.copa + 8;
     if (detras) g.globalAlpha = 0.5;
-    g.drawImage(s.lienzo, Math.round(d.x - s.ax - cx), Math.round(d.y - s.ay - cy));
+    // Fase 9C: los árboles se mecen con el viento (la copa se desplaza, el tronco no)
+    const mece = info.arbol && typeof Clima !== 'undefined' && typeof VidaAmbiental !== 'undefined' && VidaAmbiental.presupuesto().viento ? Math.round(Clima.mecer(d.x, d.azar * 10) * (0.6 + Clima.viento * 1.2)) : 0;
+    if (mece) {
+      const corte = Math.max(4, s.lienzo.height - 12), x = Math.round(d.x - s.ax - cx), y = Math.round(d.y - s.ay - cy);
+      const medio = Math.round(corte * 0.55);
+      g.drawImage(s.lienzo, 0, 0, s.lienzo.width, medio, x + mece, y, s.lienzo.width, medio);
+      g.drawImage(s.lienzo, 0, medio, s.lienzo.width, corte - medio, x + Math.round(mece / 2), y + medio, s.lienzo.width, corte - medio);
+      g.drawImage(s.lienzo, 0, corte, s.lienzo.width, s.lienzo.height - corte, x, y + corte, s.lienzo.width, s.lienzo.height - corte);
+    } else g.drawImage(s.lienzo, Math.round(d.x - s.ax - cx), Math.round(d.y - s.ay - cy));
     g.globalAlpha = 1;
 
     // Árboles del bosque que brillan cuando el bosque despierta
@@ -800,6 +813,8 @@ const Mundo = (() => {
 
     Ambiente.dibujarCalor(g, lienzo, W, H, noche);
     Ambiente.dibujarTinte(g, W, H);
+    // Fase 9C: la luna aclara un poco la noche
+    const luna = typeof Clima !== 'undefined' ? Clima.luna() : 0;
 
     // Tinte: fresco por la mañana, cálido por la tarde
     g.globalCompositeOperation = 'soft-light';
@@ -814,22 +829,27 @@ const Mundo = (() => {
     // Noche: oscurece y azula la escena
     if (noche > 0.01) {
       g.globalCompositeOperation = 'multiply';
-      g.globalAlpha = 0.78 * noche;
+      g.globalAlpha = 0.78 * noche * (1 - 0.14 * luna);
       g.fillStyle = '#34407a';
       g.fillRect(0, 0, W, H);
       g.globalAlpha = 1;
     }
     g.globalCompositeOperation = 'source-over';
+    // Fase 9C: cielo cubierto, amanecer y atardecer
+    if (typeof Clima !== 'undefined') Clima.dibujarCielo(g, W, H, { manana, tarde, noche });
 
     // Motas y niebla de cada bioma (polen, luciérnagas, nieve, polvo…)
     Ambiente.dibujarPantalla(g, W, H, noche);
+    // Fase 9C: lluvia, nieve, arena, niebla, relámpagos
+    if (typeof Clima !== 'undefined') Clima.dibujarPantalla(g, W, H, noche);
 
     // Rayos de sol diagonales (desaparecen de noche)
     g.globalCompositeOperation = 'lighter';
     const ciclo = W + 260;
-    for (let i = 0; noche < 0.99 && i < 4; i++) {
+    const sol = typeof Clima !== 'undefined' ? 1 - Util.limitar(Clima.mezcla.oscurece * 2.5 + Clima.mezcla.niebla, 0, 1) : 1;
+    for (let i = 0; noche < 0.99 && sol > 0.05 && i < 4; i++) {
       const base = (((i * 157 - cx * 0.35 + tiempo * 4) % ciclo) + ciclo) % ciclo - 130;
-      const a = (0.03 + 0.015 * Math.sin(tiempo * 0.7 + i * 2)) * (1 - noche);
+      const a = (0.03 + 0.015 * Math.sin(tiempo * 0.7 + i * 2)) * (1 - noche) * sol;
       g.fillStyle = `rgba(255, 232, 180, ${a.toFixed(3)})`;
       g.beginPath();
       g.moveTo(base, 0);
@@ -921,6 +941,7 @@ const Mundo = (() => {
     g.fillRect(0, 0, camara.ancho, camara.alto);
     PintorTerreno.dibujar(g, cx, cy, camara.ancho, camara.alto, t0);
     dibujarAgua(g, cx, cy);
+    if (typeof Clima !== 'undefined') Clima.dibujarReflejos(g, cx, cy, camara.ancho, camara.alto, Util.limitar(luzActual - 1, 0, 1));
 
     // Sombras de los decorados (antes que las entidades)
     g.fillStyle = 'rgba(12, 28, 18, 0.28)';
@@ -934,6 +955,8 @@ const Mundo = (() => {
     dibujarEfectosSuelo(g, cx, cy);
     // Huellas planas de los eventos (rastro, zarpazos, ceniza…)
     if (typeof EscenasEvento !== 'undefined') EscenasEvento.dibujarSuelo(g, cx, cy);
+    // Fase 9C: hierba que se mece, surcos, rayuela, flores en las tumbas, restos
+    if (typeof VidaAmbiental !== 'undefined') VidaAmbiental.dibujarSuelo(g, cx, cy);
 
     // Orden por profundidad (Y de la base): lo de más abajo se dibuja encima
     const lista = decoVisibles.map((d) => ({ y: d.y, deco: d }));
@@ -944,7 +967,10 @@ const Mundo = (() => {
       else e.entidad.dibujar(g, cx, cy);
     }
 
+    // Fase 9C: sombras de nubes y partículas de los oficios
+    if (typeof Clima !== 'undefined') Clima.dibujarSombras(g, cx, cy, camara.ancho, camara.alto);
     Ambiente.dibujarMundo(g, cx, cy);
+    if (typeof VidaAmbiental !== 'undefined') VidaAmbiental.dibujarMundo(g, cx, cy);
     dibujarParticulas(g, cx, cy);
     dibujarAmbiente(g, cx, cy, foco);
     if (luces && luces.length) dibujarLuces(g, cx, cy, luces);
@@ -988,6 +1014,9 @@ const Mundo = (() => {
     /** Índice de bioma de una casilla (minimapa). */
     biomaCasilla: (tx, ty) => (generado && dentro(tx, ty) ? mapa.bioma[idx(tx, ty)] : 0),
     decoradosMapa: () => decorados,
+    /** (Fase 9C) Decorados en pantalla y luz del momento (0..1 cada uno). */
+    decoradosVisibles: () => decoVisibles,
+    luz: () => ({ manana: Util.limitar(1 - luzActual, 0, 1), tarde: Util.limitar(1 - Math.abs(luzActual - 1), 0, 1), noche: Util.limitar(luzActual - 1, 0, 1) }),
     arbolesMapa: () => decorados,   // nombre antiguo (fases 1-4)
     alDibujarEncima,
     vistaCamara: () => ({ x: camara.x, y: camara.y, ancho: camara.ancho, alto: camara.alto }),

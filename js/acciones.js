@@ -273,7 +273,9 @@ const Acciones = (() => {
    * Intenta una acción.
    * @returns resultado para Dialogo.mostrarResultado (+ tiempo)
    */
-  function intentar(accionId, id, inst = null) {
+  function intentar(accionId, id, inst = null, opciones = {}) {
+    // opciones.sinEfecto (fase 9B): la tirada y sus consecuencias, sin el efecto
+    // (al colarse en una casa, lo que se roba se roba ya dentro)
     const a = D.ACCIONES[accionId];
     const pr = probabilidades(accionId, id, inst);
     const lugar = lugarDe(accionId, id);
@@ -333,7 +335,7 @@ const Acciones = (() => {
     let extra = '';
     const yaHerido = !!Estado.partida.flags.herido;
     if (exito) {
-      extra = EFECTOS[a.efecto]({ id, inst, lugar, delito }) || '';
+      extra = opciones.sinEfecto ? '' : EFECTOS[a.efecto]({ id, inst, lugar, delito }) || '';
       if (['robarMonedas', 'robarObjeto', 'saquearCasa'].includes(a.efecto)) Estado.sumarHuella('robos', 1);
       if (a.efecto === 'matar') Estado.sumarHuella('muertesCausadas', 1);
       if (a.fuerza) Estado.sumarHuella('combates', 1);

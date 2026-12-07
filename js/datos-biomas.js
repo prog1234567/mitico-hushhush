@@ -355,6 +355,7 @@ const DatosBiomas = (() => {
     { sprite: 'estatua', x: 128, y: 165 },
     { sprite: 'tiendaNegra', x: 129, y: 158 },
     { sprite: 'entradaTunel', x: 112, y: 170 },
+    { sprite: 'entradaTunel', x: 90, y: 180 },   // fase 9B: la boca de la guarida de los Rotos
     { sprite: 'barricada', x: 135, y: 164 },
     { sprite: 'barricada', x: 87, y: 177 },
     { sprite: 'columna', x: 123, y: 159 },

@@ -17,6 +17,8 @@
  *   sombra    radio en px de la sombra (0 = sin sombra)
  *   mini      color en el minimapa (null = no sale)
  *   chimenea  { x, y } desde la base: de ahí sale humo (ambiente.js)
+ *   ventanas  (fase 9C) [[dx, dy, ancho, alto]] desde la base: se encienden de noche
+ *   puerta    (fase 9C) [dx, dy, ancho, alto]: se tapia si la casa queda abandonada
  *   arbol     true = árbol (puede brillar cuando el bosque despierta)
  *   variantes número de variantes de color
  *
@@ -46,20 +48,22 @@ const Decorados = (() => {
     columnaRota:   { pie: { w: 1, h: 1 }, bloquea: true, copa: 0, sombra: 6, mini: 'muro' },
     estatua:       { pie: { w: 1, h: 1 }, bloquea: true, copa: 30, sombra: 7, mini: 'muro' },
     torre:         { pie: { w: 3, h: 2 }, bloquea: true, copa: 58, sombra: 22, mini: 'muro' },
-    casa:          { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#9a4a3a', chimenea: { x: 9, y: -40 }, variantes: 4 },
-    posada:        { pie: { w: 4, h: 2 }, bloquea: true, copa: 46, sombra: 0, mini: '#8a3a2e', chimenea: { x: -18, y: -46 } },
-    concejo:       { pie: { w: 4, h: 2 }, bloquea: true, copa: 52, sombra: 0, mini: '#5a4a7a' },
+    casa:          { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#9a4a3a', chimenea: { x: 9, y: -40 }, variantes: 4,
+                     ventanas: [[-15, -16, 7, 6], [8, -16, 5, 6]], puerta: [-4, -13, 9, 13] },
+    posada:        { pie: { w: 4, h: 2 }, bloquea: true, copa: 46, sombra: 0, mini: '#8a3a2e', chimenea: { x: -18, y: -46 },
+                     ventanas: [[-24, -23, 5, 6], [-16, -23, 5, 6], [12, -23, 5, 6], [18, -23, 5, 6], [-22, -11, 6, 6], [14, -11, 6, 6]], puerta: [-5, -15, 11, 15] },
+    concejo:       { pie: { w: 4, h: 2 }, bloquea: true, copa: 52, sombra: 0, mini: '#5a4a7a', ventanas: [[-19, -23, 6, 8], [11, -23, 6, 8]], puerta: [-6, -19, 13, 19] },
     taller:        { pie: { w: 3, h: 2 }, bloquea: true, copa: 36, sombra: 0, mini: '#7a5a3a', chimenea: { x: 12, y: -36 } },
-    botica:        { pie: { w: 3, h: 2 }, bloquea: true, copa: 42, sombra: 0, mini: '#3f8f7a', chimenea: { x: -10, y: -40 } },
+    botica:        { pie: { w: 3, h: 2 }, bloquea: true, copa: 42, sombra: 0, mini: '#3f8f7a', chimenea: { x: -10, y: -40 }, ventanas: [[-16, -17, 9, 7], [7, -17, 8, 7]], puerta: [-4, -13, 8, 13] },
     templo:        { pie: { w: 3, h: 2 }, bloquea: true, copa: 50, sombra: 0, mini: '#b0a698' },
-    herreria:      { pie: { w: 3, h: 2 }, bloquea: true, copa: 38, sombra: 0, mini: '#5a4a44', chimenea: { x: 10, y: -38 } },
-    panaderia:     { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#c4703a', chimenea: { x: -10, y: -40 } },
+    herreria:      { pie: { w: 3, h: 2 }, bloquea: true, copa: 38, sombra: 0, mini: '#5a4a44', chimenea: { x: 10, y: -38 }, ventanas: [[-15, -10, 8, 6]], puerta: [0, -13, 9, 13] },
+    panaderia:     { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#c4703a', chimenea: { x: -10, y: -40 }, ventanas: [[7, -16, 6, 6], [-16, -16, 9, 6]], puerta: [-4, -13, 8, 13] },
     establo:       { pie: { w: 3, h: 2 }, bloquea: true, copa: 36, sombra: 0, mini: '#7a5230' },
     puesto:        { pie: { w: 2, h: 1 }, bloquea: true, copa: 22, sombra: 0, mini: '#c9a545', variantes: 4 },
     fuente:        { pie: { w: 2, h: 1 }, bloquea: true, copa: 0, sombra: 0, mini: '#6fa8c8' },
     garita:        { pie: { w: 1, h: 1 }, bloquea: true, copa: 28, sombra: 7, mini: '#7a5a3a' },
     tienda:        { pie: { w: 2, h: 1 }, bloquea: true, copa: 24, sombra: 0, mini: '#c9a070', variantes: 2 },
-    casaAdobe:     { pie: { w: 3, h: 2 }, bloquea: true, copa: 36, sombra: 0, mini: '#c89a6a', variantes: 3 },
+    casaAdobe:     { pie: { w: 3, h: 2 }, bloquea: true, copa: 36, sombra: 0, mini: '#c89a6a', variantes: 3, ventanas: [[-15, -16, 6, 5]], puerta: [-5, -13, 9, 13] },
     tiendaJefa:    { pie: { w: 4, h: 2 }, bloquea: true, copa: 42, sombra: 0, mini: '#b8463c' },
     cuartelOasis:  { pie: { w: 3, h: 2 }, bloquea: true, copa: 38, sombra: 0, mini: '#9a704a' },
     almacenAgua:   { pie: { w: 3, h: 2 }, bloquea: true, copa: 36, sombra: 0, mini: '#4593ab' },
@@ -67,8 +71,8 @@ const Decorados = (() => {
     atalaya:       { pie: { w: 1, h: 1 }, bloquea: true, copa: 34, sombra: 8, mini: '#9a7a5a' },
     pozo:          { pie: { w: 1, h: 1 }, bloquea: true, copa: 18, sombra: 6, mini: '#8a7a6a' },
     costillar:     { pie: { w: 2, h: 1 }, bloquea: true, copa: 22, sombra: 0, mini: '#f0e6d0' },
-    refugio:       { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#6a4a2e', chimenea: { x: 12, y: -40 } },
-    cabanaMontana: { pie: { w: 3, h: 2 }, bloquea: true, copa: 38, sombra: 0, mini: '#7a5230', chimenea: { x: 10, y: -38 }, variantes: 2 },
+    refugio:       { pie: { w: 3, h: 2 }, bloquea: true, copa: 40, sombra: 0, mini: '#6a4a2e', chimenea: { x: 12, y: -40 }, ventanas: [[-16, -17, 7, 6]], puerta: [-5, -15, 10, 15] },
+    cabanaMontana: { pie: { w: 3, h: 2 }, bloquea: true, copa: 38, sombra: 0, mini: '#7a5230', chimenea: { x: 10, y: -38 }, variantes: 2, ventanas: [[-14, -14, 6, 5]], puerta: [-4, -12, 8, 12] },
     santuario:     { pie: { w: 3, h: 2 }, bloquea: true, copa: 46, sombra: 0, mini: '#9aa6b4' },
     tiendaNegra:   { pie: { w: 2, h: 1 }, bloquea: true, copa: 24, sombra: 0, mini: '#3a3444' },
     entradaTunel:  { pie: { w: 2, h: 1 }, bloquea: true, copa: 20, sombra: 0, mini: '#242228' },
@@ -77,7 +81,7 @@ const Decorados = (() => {
     mojon:         { pie: { w: 1, h: 1 }, bloquea: true, copa: 14, sombra: 6, mini: 'roca' },
     arcoRuinas:    { pie: { w: 1, h: 1 }, bloquea: false, copa: 42, sombra: 0, mini: null },
     // Fase de correcciones: los dos pueblos se reconocen
-    posadaOasis:   { pie: { w: 4, h: 2 }, bloquea: true, copa: 44, sombra: 0, mini: '#d8a868' },
+    posadaOasis:   { pie: { w: 4, h: 2 }, bloquea: true, copa: 44, sombra: 0, mini: '#d8a868', ventanas: [[-7, -23, 2, 3], [7, -23, 2, 3]] },
     arcoOasis:     { pie: { w: 1, h: 1 }, bloquea: false, copa: 46, sombra: 0, mini: '#e0b070' },
     portalRobledo: { pie: { w: 1, h: 1 }, bloquea: false, copa: 44, sombra: 0, mini: '#8a6442' },
     cartel:        { pie: { w: 1, h: 1 }, bloquea: false, copa: 0, sombra: 4, mini: null, variantes: 3 },

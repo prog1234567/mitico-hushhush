@@ -114,7 +114,8 @@ const Flujo = (() => {
    * @param {(indice, res) => object} [info]  { clave, intencion } para elegir la escena del resultado
    */
   async function eventoEscenificado(o, resolver, gen, info) {
-    const plan = hayEscenas() ? EscenasEvento.preparar(o) : null;
+    // Fase 9B: dentro de un edificio solo se escenifica lo que cabe en la sala
+    const plan = hayEscenas() && (typeof Interiores === 'undefined' || Interiores.permiteEscena(o)) ? EscenasEvento.preparar(o) : null;
     try {
       if (plan) await verEscena(EscenasEvento.entrada(plan), gen);
       const indice = await esperar(Dialogo.mostrarEvento(o.vista, { barra: !!plan }), gen);
@@ -445,7 +446,7 @@ const Flujo = (() => {
       // Correcciones: el trato se ve (monedas que cambian de manos, un corazón al regalar)
       if (typeof Escenas !== 'undefined') {
         const dif = Inventario.monedas() - antes;
-        if (dif) Escenas.flotante(Jugador.x, Jugador.y - 30, `${dif > 0 ? '+' : '−'}${Math.abs(dif)} monedas`, dif > 0 ? '#ffd84a' : '#e9b85c');
+        if (dif) Escenas.flotanteJugador(`${dif > 0 ? '+' : '−'}${Math.abs(dif)} monedas`, dif > 0 ? '#ffd84a' : '#e9b85c');
         if (modo === 'regalo') Escenas.icono(id, 'corazon');
         else if (dif) Escenas.icono(id, 'moneda');
       }
@@ -727,14 +728,22 @@ const Flujo = (() => {
    * ================================================================= */
   /** Lo que edificios.js y refugio.js necesitan del flujo. */
   function contextoFlujo(gen) {
-    return {
+    const ctx = {
       gen, esperar, pasarTiempo, actualizarVista, guardar,
       conversar, menuObjetos, menuAcciones,
       escena: (o) => Escenas.reproducir(o),
       dormir: (refugioId, g, opciones = {}) => Refugio.dormir(refugioId, contextoFlujo(g), opciones),
       hotel: (g, enc) => Hotel.abrirMenu(esperar, pasarTiempo, actualizarVista, guardar, g, enc,
         (g2) => Refugio.dormir('hotel', contextoFlujo(g2), { edificio: 'hotel' })),
+      // Fase 9B: cruzar la puerta y seguir la partida dentro (interiores.js)
+      entrarInterior: (id, modo, opciones = {}) => Interiores.entrar(id, modo, ctx, opciones),
     };
+    return ctx;
+  }
+
+  /** Fase 9B: una acción dentro de un interior (usar un mueble, una reacción…), como secuencia. */
+  function enInterior(fn) {
+    secuencia((gen) => fn(contextoFlujo(gen)));
   }
 
   /** Al llegar a la puerta de una casa o de un edificio. */
@@ -750,6 +759,8 @@ const Flujo = (() => {
    * te lleva hasta el más cercano o duermes al raso (con su riesgo).
    */
   function dormir() {
+    // Dentro de un edificio se duerme en su cama (o se dice por qué no)
+    if (typeof Interiores !== 'undefined' && Interiores.activo) { enInterior((ctx) => Interiores.dormirAqui(ctx)); return; }
     secuencia(async (gen) => {
       const p = Estado.partida;
       const filas = Refugio.opcionesDormir();
@@ -1006,6 +1017,18 @@ const Flujo = (() => {
         'Depuracion.costeEscenas()                 → coste por fotograma, escenas saltadas, por tope o colgadas, actores',
         'Depuracion.probarEscenas(null, 1.5)       → reproduce la escena de TODOS los eventos (o una lista) y avisa de errores o cuelgues',
         'Depuracion.huellas()                      → huellas que quedan en el mapa (true: las borra)',
+        '',
+        '— Interiores (fase 9B) —',
+        'Depuracion.entrarEdificio("herreria", "invitado") → entra en cualquier edificio (invitado, publico o escondido)',
+        'Depuracion.salirEdificio()                → sale a la calle',
+        'Depuracion.interiores()                   → cada edificio con su plantilla y salas',
+        'Depuracion.plantillas()                   → las plantillas de interior (salas, muebles, huecos)',
+        'Depuracion.ocupantes(["bruno"])           → fuerza quién está dentro (sin lista: lo deja como estaba)',
+        'Depuracion.volverDueno()                  → el dueño vuelve a casa mientras estás dentro',
+        'Depuracion.sucesoInterior("pelea")        → fuerza un suceso de interior (pelea, charla, inspeccion)',
+        'Depuracion.hora("noche")                  → fija el momento del día (manana, tarde, noche)',
+        'Depuracion.costeInteriores(3)             → mide cuánto cuesta generar y dibujar los interiores',
+        'Depuracion.estadoInterior()               → dónde estás, quién hay, luz, modo',
       ].join('\n'));
     },
     estado() { console.log(JSON.parse(JSON.stringify(Estado.partida))); return Estado.partida; },
@@ -1495,6 +1518,34 @@ const Flujo = (() => {
       const r = Depuracion.teletransportar(p.x, p.y + 6);
       return { edificio: Edificios.ficha(id).nombre, puerta: Edificios.estadoPuerta(id), dentro: Edificios.dentro(id).map(Mente.nombre), donde: r };
     },
+    /* ---------- Fase 9B: interiores ---------- */
+    entrarEdificio(id = 'herreria', modo = 'invitado') {
+      if (ocupado) return 'Cierra antes la ventana abierta';
+      if (!Edificios.puerta(id)) return `Edificios: ${Edificios.todos().join(', ')}`;
+      if (Interiores.activo) Interiores.salirInmediato();
+      Depuracion.irCasa(id);
+      enInterior((ctx) => Interiores.entrar(id, modo, ctx));
+      return `Entrando en ${Edificios.ficha(id).nombre} (${modo})…`;
+    },
+    salirEdificio() {
+      if (!Interiores.activo) return 'No estás dentro de ningún edificio.';
+      if (ocupado) { cancelar(); Interiores.salirInmediato(); return 'Fuera (inmediato).'; }
+      enInterior((ctx) => Interiores.salir(ctx));
+      return 'Saliendo…';
+    },
+    interiores() { const t = Interiores.depuracion.lista(); console.table(t); return `${t.length} edificios`; },
+    plantillas() { const t = Interiores.depuracion.plantillas(); console.table(t); return `${t.length} plantillas`; },
+    ocupantes(ids = null) { return Interiores.depuracion.forzar(ids); },
+    volverDueno(id = null) { return Interiores.depuracion.volverDueno(id); },
+    sucesoInterior(id = 'charla') { return Interiores.depuracion.suceso(id); },
+    hora(momento = 'noche') {
+      if (!['manana', 'tarde', 'noche'].includes(momento)) return 'Momentos: manana, tarde, noche';
+      Estado.partida.momento = momento;
+      actualizarVista(true);
+      return Estado.nombreMomento(momento);
+    },
+    costeInteriores(n = 3) { return Interiores.depuracion.coste(n); },
+    estadoInterior() { return Interiores.depuracion.estado(); },
     abrirCasa(id = 'casaTejon') {
       Depuracion.irCasa(id);
       visitarEdificio(id);
@@ -1806,6 +1857,7 @@ const Flujo = (() => {
     visitarPunto,
     hablarCon,
     visitarEdificio,
+    enInterior,
     dormir,
     examinarRestos,
     descansar,

@@ -554,6 +554,8 @@ const Jugador = (() => {
     get y() { return estado.y; },
     get dir() { return estado.dir; },
     get enRuta() { return estado.ruta.length > 0; },
+    /** (Fase 9B) Su aspecto, para dibujarle dentro de los edificios. */
+    get apariencia() { return estado.apariencia; },
     posicion: () => ({ x: estado.x, y: estado.y }),
     entidad,
     crear,

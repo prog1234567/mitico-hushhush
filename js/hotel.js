@@ -284,6 +284,7 @@ const Hotel = (() => {
     meterEnCofre,
     sacarDeCofre,
     abrirMenu,
+    abrirCofre,   // fase 9B: el cofre de tu habitación, desde dentro
     datos,
   };
 })();

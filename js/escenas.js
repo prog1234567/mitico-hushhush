@@ -27,6 +27,9 @@
 
 const Escenas = (() => {
   const C = () => ConfigMundo.escenas;
+  // Fase 9B: dentro de un edificio las escenas ocurren en la sala (interiores.js
+  // responde dónde está cada uno); fuera, en el mapa, como siempre
+  const Jugador = Interiores.espacio.jugador, Habitantes = Interiores.espacio.habitantes, Mundo = Interiores.espacio.mundo;
   const CONTORNO = '#1a1520';
   const D = () => DatosEscenas;
 
@@ -217,6 +220,12 @@ const Escenas = (() => {
   function flotante(x, y, texto, color = '#f1e8d0') {
     if (!texto) return;
     textos.push({ x, y, texto, color, t: 0, dur: C().textoFlotanteSeg });
+  }
+
+  /** Texto flotante sobre el jugador (en el mapa o dentro de un edificio). */
+  function flotanteJugador(texto, color) {
+    const j = Jugador.posicion();
+    flotante(j.x, j.y - 30, texto, color);
   }
 
   /* ---------- Partículas ---------- */
@@ -522,6 +531,7 @@ const Escenas = (() => {
     dibujarIcono,
     textoPixel,
     flotante,
+    flotanteJugador,
     icono,
     entidad,
     get activa() { return !!actual; },

@@ -67,7 +67,7 @@ const Juego = (() => {
     Dialogo.iniciar();
     Ayuda.iniciar();
     Inicio.iniciar();
-    Minimapa.iniciar({ alViajar: viajarA, puedeAbrir: () => !entradaBloqueada() });
+    Minimapa.iniciar({ alViajar: viajarA, puedeAbrir: () => !entradaBloqueada() && !Interiores.activo });
     PanelInventario.iniciar({ guardar });
     Tutorial.iniciar({ guardar, bloqueado: () => entradaBloqueada() });
     Flujo.configurar({
@@ -79,6 +79,7 @@ const Juego = (() => {
         if (!perfil) return;
         const id = perfil.id;
         Flujo.cancelar();
+        Interiores.reiniciar();
         enPartida = false;
         Estado.activar(null);
         Perfiles.reiniciarPartida(id);
@@ -125,10 +126,13 @@ const Juego = (() => {
       Pueblos.normalizar(partida);
       Refugio.normalizar(partida);
       EscenasEvento.normalizar(partida);   // fase 9A: modo de escenas y huellas
+      Interiores.normalizar(partida);      // fase 9B: rezos del día y dónde estabas
       Jugador.crear(perfil, partida.jugador);
       Viaje.ajustarZona();
       Edificios.preparar();
       Pueblos.preparar();
+      // Fase 9B: si guardaste dentro de un edificio, vuelves a la misma sala
+      Interiores.restaurar(partida.interior);
       objetivoEdificio = null;
       objetivoPunto = null;
       objetivoPersonaje = null;
@@ -156,6 +160,7 @@ const Juego = (() => {
   function guardar() {
     if (!enPartida || !perfil) return;
     partida.jugador = { x: Math.round(Jugador.x), y: Math.round(Jugador.y), dir: Jugador.dir };
+    partida.interior = Interiores.paraGuardar();   // fase 9B: null si estás en la calle
     Perfiles.guardarPartida(perfil.id, partida);
     ultimaPosGuardada = Jugador.posicion();
   }
@@ -163,6 +168,7 @@ const Juego = (() => {
   function guardarYSalir() {
     guardar();
     Flujo.cancelar();
+    Interiores.reiniciar();
     enPartida = false;
     perfil = null;
     partida = null;
@@ -176,7 +182,7 @@ const Juego = (() => {
 
   /** Mientras hay un evento, una transición o un menú, el mapa no responde. */
   function entradaBloqueada() {
-    return !enPartida || Flujo.ocupado || Escenas.bloquea || EscenasEvento.activa || Dialogo.abierto || UI.menuAbierto() || UI.diarioAbierto() ||
+    return !enPartida || Flujo.ocupado || Interiores.bloquea || Escenas.bloquea || EscenasEvento.activa || Dialogo.abierto || UI.menuAbierto() || UI.diarioAbierto() ||
       UI.panelAbierto();
   }
 
@@ -203,6 +209,8 @@ const Juego = (() => {
         if (tuya) return;
       }
       if (entradaBloqueada() || e.button !== 0) return;
+      // Fase 9B: dentro de un edificio el click es de la sala (andar, usar un mueble, hablar)
+      if (Interiores.activo) { Interiores.click(e.clientX, e.clientY); return; }
       punteroPulsado = true;
       try { lienzo.setPointerCapture(e.pointerId); } catch (err) { /* sin acción */ }
       ordenarMovimiento(e.clientX, e.clientY, true);
@@ -220,6 +228,7 @@ const Juego = (() => {
     lienzo.addEventListener('pointerup', soltar);
     lienzo.addEventListener('pointercancel', soltar);
     lienzo.addEventListener('pointerleave', () => {
+      Interiores.quitarResaltado();
       Edificios.resaltar(null);
       PuntosInteres.resaltar(null);
       Habitantes.resaltar(null);
@@ -229,8 +238,15 @@ const Juego = (() => {
 
   /** Resalta el personaje o punto de interés bajo el ratón y muestra su nombre. */
   function actualizarHover(clientX, clientY) {
-    const m = Mundo.pantallaAMundo(clientX, clientY);
     const bloqueada = entradaBloqueada();
+    // Fase 9B: dentro, el nombre del mueble, la persona o la puerta bajo el ratón
+    if (Interiores.activo) {
+      const texto = Interiores.hover(clientX, clientY, bloqueada);
+      lienzo.style.cursor = texto ? 'pointer' : '';
+      UI.etiquetaPunto(texto ? { texto, x: clientX, y: clientY } : null);
+      return;
+    }
+    const m = Mundo.pantallaAMundo(clientX, clientY);
     // Los personajes tienen prioridad sobre los puntos de interés
     const hab = bloqueada ? null : Habitantes.personajeEn(m.x, m.y);
     const punto = bloqueada || hab ? null : PuntosInteres.puntoEn(m.x, m.y);
@@ -255,7 +271,7 @@ const Juego = (() => {
 
   /** Click en el mapa grande: ir hasta allí como si se pulsara en el mundo. */
   function viajarA(x, y) {
-    if (!entradaBloqueada()) irHacia({ x, y }, true);
+    if (!entradaBloqueada() && !Interiores.activo) irHacia({ x, y }, true);
   }
 
   function irHacia(p, conEfecto) {
@@ -323,6 +339,7 @@ const Juego = (() => {
       Minimapa.actualizar(dt);
       Avisos.actualizar(dt);
       Tutorial.actualizar(dt);
+      Interiores.actualizar(dt);   // fase 9B: la sala, sus ocupantes y la transición
       UI.marcarDiario(Vida.noticiasNuevas());
       // Fase 4: si te buscan y te ven, te paran
       if (!entradaBloqueada()) {
@@ -330,9 +347,15 @@ const Juego = (() => {
         Flujo.justiciaPendiente();
       }
       if (Viaje.enMarcha) { objetivoPunto = null; objetivoObjeto = null; objetivoPersonaje = null; objetivoEdificio = null; }
-      Mundo.dibujar(
-        [Jugador.entidad, ...PuntosInteres.entidades(), ...Habitantes.entidades(), ...Inventario.entidades(), Escenas.entidad, ...EscenasEvento.entidades()],
-        foco, PuntosInteres.luces());
+      // Fase 9B: dentro de un edificio se dibuja la sala en vez del mapa
+      if (Interiores.activo) Interiores.dibujar();
+      else {
+        Mundo.dibujar(
+          [Jugador.entidad, ...PuntosInteres.entidades(), ...Habitantes.entidades(), ...Inventario.entidades(), Escenas.entidad, ...EscenasEvento.entidades(),
+            ...Interiores.entidadesMundo()],
+          foco, PuntosInteres.luces());
+      }
+      Interiores.dibujarTransicion();
 
       // Al llegar a un punto de interés se dispara su evento
       if (llego && objetivoPunto) {
@@ -369,7 +392,7 @@ const Juego = (() => {
         if (!(movido <= 1)) { // también cubre el caso NaN
           guardar();
           UI.mostrarAviso('Guardado automático', true);
-        }
+        } else if (Interiores.activo) guardar();   // dentro: la posición en la sala, en silencio
       }
     }
 

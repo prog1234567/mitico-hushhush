@@ -47,6 +47,9 @@
 
 const EscenasEvento = (() => {
   const C = () => ConfigMundo.escenasEvento;
+  // Fase 9B: dentro de un edificio las escenas ocurren en la sala (interiores.js
+  // responde dónde está cada uno); fuera, en el mapa, como siempre
+  const Jugador = Interiores.espacio.jugador, Habitantes = Interiores.espacio.habitantes, Mundo = Interiores.espacio.mundo;
   const D = () => DatosEscenasEvento;
   const CONTORNO = '#1a1520';
   const MODOS = ['completas', 'reducidas', 'desactivadas'];
@@ -399,7 +402,8 @@ const EscenasEvento = (() => {
       }
     }
     if (!b) return null;
-    return { x: b.x + (s.dx || 0), y: b.y + (s.dy || 0) + (s.lado || 0) };
+    // Fase 9B: dentro de una sala, los actores no atraviesan las paredes
+    return Interiores.limitarPunto({ x: b.x + (s.dx || 0), y: b.y + (s.dy || 0) + (s.lado || 0) });
   }
 
   /* =================================================================
@@ -944,7 +948,8 @@ const EscenasEvento = (() => {
     // Sin repetir la misma huella en el mismo sitio (p. ej. el tronco como secuela y como objeto)
     const igual = (h) => h.tipo === tipo ? (h.obj || null) === (extra.obj || null) : h.tipo === extra.obj || h.obj === tipo;
     if (l.some((h) => igual(h) && Math.abs(h.x - x) < 10 && Math.abs(h.y - y) < 10)) return;
-    l.push(Object.assign({ tipo, x: Math.round(x), y: Math.round(y), dia: p.dia, momento: p.momento, hasta: p.dia + C().huellasDias, ang: Math.round((Math.random() * 2 - 1) * 100) / 100 }, extra.obj ? { obj: extra.obj } : {}));
+    const dentro = Interiores.idActual();   // fase 9B: huellas de un interior, solo dentro de él
+    l.push(Object.assign({ tipo, x: Math.round(x), y: Math.round(y), dia: p.dia, momento: p.momento, hasta: p.dia + C().huellasDias, ang: Math.round((Math.random() * 2 - 1) * 100) / 100 }, extra.obj ? { obj: extra.obj } : {}, dentro ? { interior: dentro } : {}));
     while (l.length > C().maxHuellas) l.shift();
   }
 
@@ -1558,8 +1563,9 @@ const EscenasEvento = (() => {
     const l = listaHuellas();
     if (l && l.length) {
       const v = Mundo.vistaCamara();
+      const aqui = Interiores.idActual();
       for (const h of l) {
-        if (SUELO_PLANO.has(h.tipo)) continue;
+        if (SUELO_PLANO.has(h.tipo) || (h.interior || null) !== aqui) continue;
         if (h.x < v.x - 40 || h.x > v.x + v.ancho + 40 || h.y < v.y - 40 || h.y > v.y + v.alto + 40) continue;
         res.push({ y: h.y - 2, dibujar: (g, cx, cy) => dibujarHuella(g, h, Math.round(h.x - cx), Math.round(h.y - cy)) });
       }
@@ -1571,8 +1577,9 @@ const EscenasEvento = (() => {
   function dibujarSuelo(g, cx, cy) {
     const l = listaHuellas();
     if (!l || !l.length) return;
+    const aqui = Interiores.idActual();
     for (const h of l) {
-      if (!SUELO_PLANO.has(h.tipo)) continue;
+      if (!SUELO_PLANO.has(h.tipo) || (h.interior || null) !== aqui) continue;
       const sx = Math.round(h.x - cx), sy = Math.round(h.y - cy);
       if (sx < -30 || sy < -30 || sx > g.canvas.width + 30 || sy > g.canvas.height + 30) continue;
       dibujarHuella(g, h, sx, sy);

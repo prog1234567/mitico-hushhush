@@ -482,6 +482,8 @@ const Habitantes = (() => {
     destinoPara,
     cercaDe,
     entidades,
+    /** (Fase 9B) Su aspecto, para dibujarle dentro de los edificios. */
+    apariencia: (id) => { const h = porId(id); return h ? h.apariencia : null; },
     /** ¿Se le ve ahora (no está dentro de casa)? */
     visible: (id) => { const h = porId(id); return !!h && h.alfa > 0.5 && (Mente.estado(id) || {}).estado === 'vivo'; },
   };

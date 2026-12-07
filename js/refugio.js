@@ -118,7 +118,7 @@ const Refugio = (() => {
     } else if (c.coste > 0) {
       Inventario.sumarMonedas(-c.coste);
       if (c.encargado && Mente.estado(c.encargado)) Mente.estado(c.encargado).vida.monedas += c.coste;
-      Escenas.flotante(Jugador.x, Jugador.y - 30, `−${c.coste} monedas`, '#e9b85c');
+      Escenas.flotanteJugador(`−${c.coste} monedas`, '#e9b85c');
     }
     if (o.anfitrion) Mente.registrar({ tipo: 'ayuda', autor: o.anfitrion, objetivo: 'jugador' });
 
@@ -200,6 +200,8 @@ const Refugio = (() => {
   function contextoNoche(antes, r, opciones = {}) {
     const p = partida();
     if (!p || opciones.refugio || opciones.hotel || p.viaje.enCurso) return null;
+    // Fase 9B: dentro de un edificio no estás a la intemperie
+    if (typeof Interiores !== 'undefined' && Interiores.activo) return null;
     const d = datos();
     let dia = null;
     if (r.diasPasados > 0) dia = p.dia - 1;                    // ha pasado una noche entera
@@ -223,7 +225,7 @@ const Refugio = (() => {
     }
     if (p.momento === 'noche') {
       const a = aqui();
-      if (!a) Avisos.mostrar('Es de noche y estás a la intemperie: bandidos y alimañas rondan. Busca refugio o duerme con un ojo abierto.', 'noche');
+      if (!a && !(typeof Interiores !== 'undefined' && Interiores.activo)) Avisos.mostrar('Es de noche y estás a la intemperie: bandidos y alimañas rondan. Busca refugio o duerme con un ojo abierto.', 'noche');
     }
   }
 

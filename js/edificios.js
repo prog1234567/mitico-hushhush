@@ -8,10 +8,11 @@
  *      casas: llamar, esperar, entrar (si te invitan), pedir cobijo,
  *             entrar a escondidas (acción «entrarCasa» de acciones.js,
  *             con sus probabilidades: más fácil de noche);
- *             dentro: hablar con quien esté, registrar pertenencias,
- *             esconderte, dormir (si es refugio) y salir.
- *      públicos: comerciar, dormir, rezar, tablón, hablar con quien
+ *             (fase 9B) «entrar» lleva al interior de verdad: interiores.js.
+ *      públicos: entrar, comerciar, dormir, rezar, tablón, hablar con quien
  *             atiende… (conectado con hotel.js, flow.js, conversacion.js).
+ *             Dentro, los mismos menús se abren desde el mostrador, el
+ *             yunque o el horno (menuDentro).
  *  · Los vecinos entran en sus casas por la puerta (se desvanecen) y
  *    salen de ellas según su rutina: de noche están dentro.
  *
@@ -206,7 +207,7 @@ const Edificios = (() => {
   }
 
   function alfaJugador() { return jugadorDentro ? jugadorDentro.alfa : 1; }
-  function entrarJugador(ed) { jugadorDentro = { ed, alfa: jugadorDentro ? jugadorDentro.alfa : 1, saliendo: false }; }
+  function entrarJugador(ed, inmediato = false) { jugadorDentro = { ed, alfa: inmediato ? 0 : jugadorDentro ? jugadorDentro.alfa : 1, saliendo: false }; }
   function salirJugador() { if (jugadorDentro) jugadorDentro.saliendo = true; }
 
   /** Saca a alguien a la puerta un rato (al llamar). */
@@ -314,16 +315,19 @@ const Edificios = (() => {
         aviso = aqui.length ? `${listaNombres(aqui)} ${aqui.length > 1 ? 'están' : 'está'} en casa.` : 'Sigue sin haber nadie.';
         continue;
       }
-      if (f.hacer === 'entrar') { await interior(ed, ctx, { invitado: true }); return; }
+      // Fase 9B: se entra de verdad (puerta, umbral y la sala por dentro)
+      if (f.hacer === 'entrar') { await ctx.entrarInterior(ed.id, 'invitado', { cobijo: null }); return; }
       if (f.hacer === 'cobijo') {
         Dialogo.cerrarVentana();
         await ctx.escena({ animacion: 'hablar', actor: 'jugador', objetivo: anf, resultado: 'exito' });
-        await ctx.dormir('amigo', ctx.gen, { anfitrion: anf, edificio: ed.id });
+        // Fase 9B: te hacen pasar y duermes en una de sus camas
+        if (await ctx.entrarInterior(ed.id, 'invitado', { cobijo: anf })) { if (await Interiores.dormirAqui(ctx)) return; }
+        else await ctx.dormir('amigo', ctx.gen, { anfitrion: anf, edificio: ed.id });
         return;
       }
       if (f.hacer === 'colarse') {
         const r = await colarse(ed, victima, ctx);
-        if (r === 'dentro') { await interior(ed, ctx, { escondido: true }); return; }
+        if (r === 'dentro') { await ctx.entrarInterior(ed.id, 'escondido'); return; }
         if (r === 'fin') return;
         aviso = r;
       }
@@ -371,7 +375,8 @@ const Edificios = (() => {
     }
     // La acción de siempre: sus probabilidades, testigos, delito y botín
     const pr = Acciones.probabilidades('entrarCasa', victima).exito;
-    const res = Acciones.intentar('entrarCasa', victima, null);
+    // Fase 9B: lo que haya dentro se roba ya dentro (cofres, estantes…), no al cruzar la puerta
+    const res = Acciones.intentar('entrarCasa', victima, null, { sinEfecto: true });
     ctx.actualizarVista();
     ctx.guardar();
     await ctx.escena({ animacion: 'forzarPuerta', actor: 'jugador', punto: { x: ed.puerta.x, y: ed.puerta.y - 14 }, resultado: res.exito ? 'exito' : 'fallo', probabilidad: pr });
@@ -385,119 +390,9 @@ const Edificios = (() => {
     return 'dentro';
   }
 
-  /* ---------------- INTERIOR ---------------- */
-  async function interior(ed, ctx, modo) {
-    const d = ed.def;
-    entrarJugador(ed);
-    let aviso = d.descripcion || (modo.escondido ? 'Todo está a oscuras. Huele a leña y a pan de ayer.' : 'Te hacen pasar. Hay una mesa, un hogar y poco más.');
-    try {
-      for (;;) {
-        const unicos = [...new Set(dentro(ed).concat(presentes(ed)))];
-        const filas = [];
-        for (const id of unicos) {
-          const dormido = Acciones.dormido(id);
-          if (!modo.escondido && !dormido) filas.push({ t: `Hablar con ${Mente.nombre(id)}`, hacer: 'hablar', id });
-        }
-        if (modo.escondido) {
-          // Registrar a quien duerme (acción de siempre: los niños no se pueden registrar)
-          for (const id of unicos) {
-            if (Mente.esNino(id)) continue;
-            const m = Acciones.motivo('registrar', id);
-            filas.push({ t: `Registrar las pertenencias de ${Mente.nombre(id)}${Acciones.dormido(id) ? ' (duerme)' : ''}`, hacer: 'registrar', id, motivo: m, prob: Acciones.probabilidades('registrar', id).exito });
-          }
-          filas.push({ t: 'Rebuscar en los arcones', hacer: 'rebuscar', prob: C().probRegistrarDentro, motivo: ed.registradaDia === partida().dia ? 'Ya has rebuscado hoy aquí' : '' });
-          filas.push({ t: `Esconderte dentro (${C().esconderMomentos} momento)`, hacer: 'esconder' });
-          if (partida().momento !== 'manana') filas.push({ t: 'Dormir aquí escondido hasta el amanecer', hacer: 'dormirEscondido' });
-        }
-        if (d.refugio) filas.push({ t: 'Dormir hasta el amanecer', hacer: 'dormir' });
-        filas.push({ t: 'Salir', hacer: 'salir' });
-        const ocupantes = unicos.length
-          ? `\nDentro: ${unicos.map((id) => Mente.nombre(id) + (Acciones.dormido(id) ? ' (duerme)' : '') + (Mente.esNino(id) ? ' — un niño' : '')).join(', ')}.`
-          : '\nNo hay nadie.';
-        const i = await ctx.esperar(Dialogo.mostrarEvento({
-          id: 'interior-' + ed.id, titulo: d.nombre, tipoNombre: modo.escondido ? 'A escondidas' : 'Dentro', tipoColor: modo.escondido ? '#6b5a8a' : '#9a7a4a',
-          texto: aviso + ocupantes,
-          opciones: filas.map((f, k) => op(k, f.t, f.motivo || '', f.prob != null ? Util.limitar(f.prob, 0.02, 0.98) : null)),
-        }), ctx.gen);
-        const f = filas[i];
-        if (!f || f.hacer === 'salir') { Dialogo.cerrarVentana(); return; }
-        if (f.hacer === 'hablar') { await ctx.conversar(f.id, ctx.gen); return; }
-        if (f.hacer === 'registrar') {
-          const pr = Acciones.probabilidades('registrar', f.id).exito;
-          const res = Acciones.intentar('registrar', f.id, null);
-          ctx.actualizarVista(); ctx.guardar();
-          Dialogo.cerrarVentana();
-          await ctx.escena({ animacion: 'registrar', actor: 'jugador', objetivo: f.id, resultado: res.exito ? 'exito' : 'fallo', probabilidad: pr });
-          await ctx.esperar(Dialogo.mostrarResultado(res), ctx.gen);
-          if (Estado.partida.terminada) return;
-          if (res.descubierto) { Dialogo.cerrarVentana(); if (res.tiempo) await ctx.pasarTiempo(res.tiempo, ctx.gen); return; }
-          aviso = 'Contienes la respiración. Nadie se ha movido.';
-          continue;
-        }
-        if (f.hacer === 'rebuscar') {
-          ed.registradaDia = partida().dia;
-          aviso = rebuscar(ed);
-          ctx.actualizarVista(); ctx.guardar();
-          continue;
-        }
-        if (f.hacer === 'esconder') {
-          Dialogo.cerrarVentana();
-          UI.mostrarAviso('Te escondes y esperas…');
-          await ctx.pasarTiempo(C().esconderMomentos, ctx.gen);
-          if (Estado.partida.terminada) return;
-          const visto = descubrirEscondido(ed);
-          if (visto) {
-            await ctx.esperar(Dialogo.mostrarMensaje({ titulo: d.nombre, texto: visto }), ctx.gen);
-            Dialogo.cerrarVentana();
-            return;
-          }
-          aviso = 'Nadie te ha visto. Sigues dentro.';
-          continue;
-        }
-        if (f.hacer === 'dormirEscondido') { Dialogo.cerrarVentana(); await ctx.dormir('escondido', ctx.gen, { edificio: ed.id }); return; }
-        if (f.hacer === 'dormir') { Dialogo.cerrarVentana(); await ctx.dormir(d.refugio, ctx.gen, { edificio: ed.id }); return; }
-      }
-    } finally {
-      salirJugador();
-    }
-  }
-
-  /** Rebuscar en una casa: algo de dinero (de sus dueños) con la semilla de la partida. */
-  function rebuscar(ed) {
-    const dueno = adultos(duenos(ed).filter(vivo))[0];
-    if (Estado.aleatorio() >= C().probRegistrarDentro) return 'Solo encuentras trapos, cucharas de palo y migas.';
-    let n = 1 + Math.floor(Estado.aleatorio() * 3);
-    if (dueno) {
-      const v = Mente.estado(dueno).vida;
-      n = Math.min(n, v.monedas);
-      if (n <= 0) return 'Aquí no queda ni una moneda.';
-      v.monedas -= n;
-      Mente.registrar({ tipo: 'robo', autor: 'desconocido', objetivo: dueno, gravedad: 0.2 });
-    }
-    Inventario.sumarMonedas(n);
-    Escenas.flotante(Jugador.x, Jugador.y - 30, `+${n} monedas`, '#ffd84a');
-    Estado.registrar({ tipo: 'sistema', titulo: `Rebuscas en ${ed.def.nombre}`, texto: `Encuentras ${n} monedas.` });
-    if (dueno && Estado.aleatorio() < C().descubrirRegistrar) {
-      Mente.aplicarEfecto(dueno, { opinion: -12 });
-      return `Encuentras ${n} monedas… y un crujido: ${Mente.nombre(dueno)} se da la vuelta en sueños. Mejor no tentar a la suerte.`;
-    }
-    return `Encuentras ${n} monedas en una lata de galletas.`;
-  }
-
-  /** Escondido: ¿te encuentran los dueños al volver? Devuelve el texto o null. */
-  function descubrirEscondido(ed) {
-    const aqui = adultos(presentes(ed).filter((id) => duenos(ed).includes(id)));
-    if (!aqui.length || Estado.aleatorio() >= C().probVerteEscondido) return null;
-    const quien = aqui[0];
-    Mente.aplicarEfecto(quien, { opinion: -20 });
-    Mente.ajustarEmocion && Mente.ajustarEmocion(quien, 'miedo', 15);
-    Mente.registrar({ tipo: 'desaire', autor: 'jugador', objetivo: quien });
-    Escenas.icono(quien, 'exclamacion');
-    return `${Mente.nombre(quien)} entra y te encuentra agazapado detrás de unos sacos. «¡Fuera de mi casa!». Sales corriendo.`;
-  }
-
   /* ---------------- EDIFICIOS PÚBLICOS ---------------- */
-  async function menuPublico(ed, ctx) {
+  /** El menú de un edificio público. Con «dentro» (fase 9B) se abre desde un mueble del interior. */
+  async function menuPublico(ed, ctx, dentro = null) {
     const d = ed.def;
     let aviso = d.descripcion || '';
     for (;;) {
@@ -505,30 +400,47 @@ const Edificios = (() => {
       const enc = encargado(ed);
       const filas = [];
       const menu = d.menu || ['hablar'];
+      // Fase 9B: entrar (abierto, o refugio con alguien que te abra) o colarse si está cerrado
+      const entrable = typeof Interiores !== 'undefined' && !!Interiores.plantillaDe(ed.id);
+      if (entrable && !dentro) {
+        const puedeEntrar = ab || (d.refugio && !!enc) || !(d.encargados || []).length;
+        filas.push({ t: 'Entrar', hacer: 'entrar', motivo: puedeEntrar ? '' : 'Está cerrado', destacar: true });
+        const vic = (d.encargados || []).find((id) => vivo(id) && !Mente.esNino(id));
+        if (!puedeEntrar && vic) filas.push({ t: 'Entrar a escondidas', hacer: 'colarse', id: vic, motivo: Acciones.motivo('entrarCasa', vic), prob: Acciones.probabilidades('entrarCasa', vic).exito });
+      }
       if (menu.includes('dormir') && d.refugio) {
         const c = Refugio.comprobar(d.refugio);
         filas.push({ t: `Dormir hasta el amanecer${c.coste ? ` (${c.coste} monedas)` : ''}`, hacer: 'dormir', motivo: c.ok ? '' : c.motivo, destacar: partida().momento !== 'manana' });
       }
       if (menu.includes('hotel')) filas.push({ t: 'Hablar de habitaciones y del cofre', hacer: 'hotel', motivo: enc ? '' : 'No hay nadie en el mostrador' });
       if (menu.includes('comerciar')) filas.push({ t: enc ? `Comerciar con ${Mente.nombre(enc)}` : 'Comerciar', hacer: 'comerciar', id: enc, motivo: !ab ? 'Está cerrado' : !enc ? 'No hay nadie atendiendo' : '' });
-      if (menu.includes('rezar')) filas.push({ t: 'Rezar un momento', hacer: 'rezar', motivo: ed.rezadoDia === partida().dia ? 'Ya has rezado hoy' : '' });
+      if (menu.includes('rezar')) filas.push({ t: 'Rezar un momento', hacer: 'rezar' });
       if (menu.includes('tablon')) filas.push({ t: 'Leer el tablón de bandos', hacer: 'tablon' });
       if (menu.includes('entregarse')) filas.push({ t: 'Preguntar por la lista de buscados', hacer: 'buscados' });
-      for (const id of presentes(ed)) {
+      for (const id of dentro ? [] : presentes(ed)) {
         if (!Habitantes.visible(id) && !(d.encargados || []).includes(id)) continue;
         if (Acciones.dormido(id)) continue;
         filas.push({ t: `Hablar con ${Mente.nombre(id)}`, hacer: 'hablar', id });
       }
-      filas.push({ t: 'Marcharte', hacer: 'salir' });
+      filas.push({ t: dentro ? 'Volver' : 'Marcharte', hacer: 'salir' });
       // Lo importante de noche, arriba
       filas.sort((a, b) => (b.destacar ? 1 : 0) - (a.destacar ? 1 : 0));
       const i = await ctx.esperar(Dialogo.mostrarEvento({
-        id: 'edificio-' + ed.id, titulo: d.nombre, tipoNombre: ab ? 'Abierto' : 'Cerrado', tipoColor: ab ? '#5d9a4a' : '#8a6a4a',
+        id: 'edificio-' + ed.id, titulo: dentro || d.nombre, tipoNombre: ab ? 'Abierto' : 'Cerrado', tipoColor: ab ? '#5d9a4a' : '#8a6a4a',
         texto: `${aviso}${ab ? '' : '\nAhora mismo está cerrado.'}${enc ? `\nAtiende: ${Mente.nombre(enc)}.` : ''}`,
-        opciones: filas.map((f, k) => op(k, f.t, f.motivo || '')),
+        opciones: filas.map((f, k) => op(k, f.t, f.motivo || '', f.prob != null ? Util.limitar(f.prob, 0.02, 0.98) : null)),
       }), ctx.gen);
       const f = filas[i];
       if (!f || f.hacer === 'salir') { Dialogo.cerrarVentana(); return; }
+      if (f.hacer === 'entrar') { await ctx.entrarInterior(ed.id, 'publico'); return; }
+      if (f.hacer === 'colarse') {
+        const r = await colarse(ed, f.id, ctx);
+        if (r === 'dentro') { await ctx.entrarInterior(ed.id, 'escondido'); return; }
+        if (r === 'fin') return;
+        aviso = r;
+        continue;
+      }
+      if (f.hacer === 'dormir' && dentro) { Dialogo.cerrarVentana(); await Interiores.dormirAqui(ctx); return; }
       if (f.hacer === 'dormir') { Dialogo.cerrarVentana(); entrarJugador(ed); try { await ctx.dormir(d.refugio, ctx.gen, { edificio: ed.id }); } finally { salirJugador(); } return; }
       if (f.hacer === 'hotel') { const m = await ctx.hotel(ctx.gen, enc); if (m === null) return; aviso = m; continue; }
       if (f.hacer === 'comerciar') {
@@ -538,12 +450,14 @@ const Edificios = (() => {
         continue;
       }
       if (f.hacer === 'rezar') {
-        ed.rezadoDia = partida().dia;
+        // Fase 9B: rezar tiene efecto (tirada, límite diario, karma o afinidad, el hermano Bruno)
         Dialogo.cerrarVentana();
         await ctx.escena({ animacion: 'rezar', actor: 'jugador', punto: { x: ed.deco.x, y: ed.deco.y - 20 }, resultado: 'exito' });
-        Estado.registrar({ tipo: 'sistema', titulo: `Rezas en ${d.nombre}`, texto: 'Un momento de silencio. Por dentro, algo se asienta.' });
-        aviso = 'Cierras los ojos. Durante un rato, el valle no pesa tanto.';
+        const res = Interiores.efectoRezo(ed.id, ed.id === 'santuario' ? 'santuario' : ed.id === 'templo' ? 'templo' : 'altar');
+        ctx.actualizarVista();
         ctx.guardar();
+        await ctx.esperar(Dialogo.mostrarResultado(res), ctx.gen);
+        aviso = 'Cierras los ojos. Durante un rato, el valle no pesa tanto.';
         continue;
       }
       if (f.hacer === 'tablon') { aviso = textoTablon(); continue; }
@@ -599,6 +513,18 @@ const Edificios = (() => {
     abrir,
     asomar,
     alfaJugador,
+    // Fase 9B: lo que necesita interiores.js
+    presentes: (id) => { const ed = porId(id); return ed ? presentes(ed) : []; },
+    decorado: (id) => { const ed = porId(id); return ed ? { x: ed.deco.x, y: ed.deco.y, sprite: ed.deco.sprite } : null; },
+    menuDentro: (id, ctx, titulo) => { const ed = porId(id); return ed && ed.def.tipo === 'publico' ? menuPublico(ed, ctx, titulo || ed.def.nombre) : null; },
+    entrarJugador: (id, inmediato = false) => { const ed = porId(id); if (ed) entrarJugador(ed, inmediato); },
+    salirJugador,
+    textoTablon,
+    textoBuscados,
+    /** (Fase 9C) Edificio de un decorado del mapa (o null), y si hay alguien en casa o abierto. */
+    deDecorado: (deco) => { preparar(); const ed = lista.find((e) => e.deco === deco); return ed ? ed.id : null; },
+    conGente: (id) => { const ed = porId(id); return !!ed && (dentro(ed).length > 0 || (ed.def.tipo === 'publico' && abierto(ed)) || presentes(ed).length > 0); },
+    abierto: (id) => { const ed = porId(id); return !!ed && abierto(ed); },
     dibujarEncima,
     tabla,
     marcarPuertas(v = !marcarPuertas) { marcarPuertas = !!v; return marcarPuertas; },

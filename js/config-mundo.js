@@ -475,4 +475,95 @@ const ConfigMundo = Object.freeze({
     factorAmanecer: 0.35,           // el riesgo del evento al amanecer, multiplicado si duermes a cubierto
     probRiesgoBuscado: 0.35,        // a cubierto pero buscado: posibilidad de que vengan a por ti
   },
+
+  /* ---------------------------------------------------------------
+   * FASE 9B: INTERIORES (interiores.js). Los DATOS (plantillas, muebles,
+   * rezos) están en datos-interiores.js.
+   * --------------------------------------------------------------- */
+  interiores: {
+    velocidad: 56,                  // px/s del jugador dentro
+    velocidadSigilo: 32,            // px/s si ha entrado a escondidas
+    velocidadVecino: 34,            // px/s de quien anda por dentro
+    puertaSeg: 0.45,                // s que tarda la puerta en abrirse (o cerrarse)
+    cruzarSeg: 0.5,                 // s que tarda en cruzar el umbral
+    fundidoSeg: 0.4,                // s del fundido a negro (y otro tanto de vuelta)
+    telonSeg: 0.55,                 // s del telón (al entrar a escondidas)
+    oscuridad: { manana: 0.22, tarde: 0.36, noche: 0.86 },   // penumbra de una sala sin luces
+    oscuridadSigilo: 0.08,          // un poco más oscuro si has entrado a escondidas
+    luzAmbiente: { manana: 0.75, tarde: 0.6, noche: 0.12 },  // luz «base» para el sigilo (0..1)
+    radioOir: 74,                   // px: quien está despierto te puede notar así de cerca…
+    probNotarSeg: 0.1,              //   …con esta probabilidad por segundo (× luz × cercanía)
+    factorQuieto: 0.35,             //   …y menos si estás quieto
+    radioDespertar: 28,             // px: quien duerme puede despertarse si pasas tan cerca…
+    probDespertarSeg: 0.03,         //   …con esta probabilidad por segundo
+    graciaSeg: 3,                   // s tras entrar (o esconderte) sin que te noten
+    probHuir: 0.55,                 // huir al ser descubierto: base…
+    probEsconder: 0.35,             // esconderse: base…
+    bonoOscuridad: 0.3,             //   …+ esto × (1 − luz) en ambos casos
+    bonoEscondite: 0.2,             //   …+ esto si hay un armario, biombo o trampilla cerca
+    radioEscondite: 60,             // px hasta el escondite más cercano
+    opinionDescubierto: -20,        // opinión del dueño si te pilla dentro
+    opinionHuido: -10,              // …y si te ve escapar
+    probLlamarGuardia: 0.6,         // si se asusta, posibilidad de que avise a la guardia
+    probCofre: 0.7,                 // abrir un cofre ajeno sin hacer ruido
+    probRebuscar: 0.6,              // rebuscar en estantes, sacos y alacenas
+    probValioso: 0.55,              // coger algo valioso sin que se note
+    probLeer: 0.75,                 // encontrar algo útil en libros, legajos y runas
+    probSecreto: 0.5,               // …y que sea un Secreto del Bosque (si el mueble lo guarda)
+    ruidoAlFallar: 2.5,             // fallar una tirada hace ruido: × probabilidad de que te noten
+    cambiarPuestoSeg: [7, 16],      // s entre cambios de sitio de quien está dentro
+    sucesoSeg: [24, 48],            // s entre pequeños sucesos dentro (charla, pelea, inspección)
+    probSuceso: 0.45,               // posibilidad de que pase algo cada vez
+    cacheMax: 6,                    // salas generadas guardadas en memoria (las demás se descartan)
+    categoriasEscena: ['personal', 'historia', 'justicia', 'revelacion', 'suerte', 'social'],   // eventos que se escenifican dentro
+    pasosSeg: 0.32,                 // s entre huellas de pasos (a escondidas)
+  },
+
+  /* ---------------------------------------------------------------
+   * FASE 9C: VIDA AMBIENTAL Y DINAMISMO (vida-ambiental.js, animales.js).
+   * Es PRESENTACIÓN: nada de esto cambia el resultado de la partida (no
+   * usa el azar de la partida ni toca su estado). Los DATOS (oficios,
+   * frases, animales, puestos, campamentos…) están en datos-vida-ambiental.js.
+   * --------------------------------------------------------------- */
+  vidaAmbiental: {
+    calidadPorDefecto: 'completo',  // completo | medio | minimo (se cambia en el menú; se guarda en este navegador)
+    claveCalidad: 'mitico.calidadAmbiente',
+    radio: 380,                     // px alrededor de la cámara en que se anima la vida (fuera, nada gasta)
+    refresco: 0.5,                  // s entre repasos del contexto (mercado, guerra, luto, quién trabaja…)
+    presupuesto: {                  // por calidad: lo que puede haber a la vez como mucho
+      completo: { figurantes: 34, animales: 42, particulas: 260, burbujas: 5, viento: true, hierba: true, ventanas: true, nubes: true },
+      medio:    { figurantes: 16, animales: 20, particulas: 110, burbujas: 3, viento: true, hierba: false, ventanas: true, nubes: false },
+      minimo:   { figurantes: 0, animales: 6, particulas: 24, burbujas: 1, viento: false, hierba: false, ventanas: false, nubes: false },
+    },
+    msMax: 3.5,                     // ms medios por fotograma: si se pasa, recorta figurantes y animales solo
+    radioPuesto: 70,                // px: el puesto de trabajo como mucho así de lejos de su sitio (salvo que el oficio diga otro)
+    radioGrupo: 46,                 // px: vecinos así de cerca forman un corro y charlan
+    charlaCada: [2.5, 6],           // s entre frases de los corros que se ven
+    respuestaSeg: 1.3,              // s hasta que contesta el otro
+    pregonCada: [5, 11],            // s entre pregones de un mercader
+    burbujaSeg: 2.6,                // s que dura una burbuja
+    burbujaLetras: 40,              // letras como mucho por burbuja
+    velocidadFigurante: 30,         // px/s de los figurantes al andar
+    velocidadNino: 54,              // px/s de los niños al jugar
+    mercado: { cadaDias: 3, desfase: { robledo: 0, qasira: 1 } },   // día de mercado: dia % cadaDias === desfase
+    lutoDias: 3,                    // días de ropa oscura tras la muerte de alguien cercano
+    funeralDias: 1,                 // días (contando el de la muerte) en que se le vela junto a la tumba
+    relacionDuelo: 45,              // relación mínima para guardar luto (la familia siempre)
+    escasez: 38,                    // agua o comida de un bando por debajo de esto: colas y puestos vacíos
+    alegriaFiesta: 64,              // alegría media de un pueblo para que haya fiesta en la plaza
+    miedoRefugio: 68,               // miedo a partir del cual un vecino se mete en casa al verse amenazado
+    tensionProtesta: 0.55,          // tensión de guerra desde la que hay protestas en la plaza
+    restosDias: 2,                  // días que quedan objetos tirados tras una pelea o un robo
+    maxRestos: 24,
+    huirAnimal: 1,                  // multiplica la distancia a la que huyen los animales
+  },
+  clima: {
+    cambio: 0.4,                    // posibilidad de que el tiempo cambie de un momento al siguiente
+    transicion: 5,                  // s que tarda un clima nuevo en llegar del todo
+    relampagoCada: [3.5, 10],       // s entre relámpagos en una tormenta
+    amanecerSeg: 45,                // s que duran los colores del amanecer al empezar la mañana
+    atardecerSeg: 80,               // s que tarda la tarde en teñirse del todo de atardecer
+    lunaDias: 8,                    // días de un ciclo de la luna (más luz de noche con luna llena)
+    efectoVelocidad: true,          // el clima frena un poco al jugador (lluvia, nieve, arena)
+  },
 });

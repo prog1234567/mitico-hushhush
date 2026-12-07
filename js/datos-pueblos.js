@@ -167,6 +167,9 @@ const DatosPueblos = (() => {
     { id: 'tiendaNegra', decorado: [129, 158], nombre: 'La tienda del mercado negro', tipo: 'publico', lugar: 'mercadoNegro',
       encargados: ['malcor', 'fabiola'], menu: ['comerciar', 'hablar'], horario: ['tarde', 'noche'],
       descripcion: 'Lona negra, farolillo morado y cosas que mejor no preguntar de dónde vienen.' },
+    // Fase 9B: la guarida tiene puerta (y dentro, su interior)
+    { id: 'guarida', decorado: [90, 180], nombre: 'La guarida de los Rotos', tipo: 'casa', lugar: 'guaridaRotos',
+      descripcion: 'Una boca de túnel entre escombros. Huele a humo y a botín.' },
   ];
 
   return Object.freeze({ ASENTAMIENTOS, PISTA, EDIFICIOS });
