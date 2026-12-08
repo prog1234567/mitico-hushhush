@@ -58,6 +58,8 @@ const Juego = (() => {
     const btnDormir = document.getElementById('btn-dormir');
     if (btnDormir) btnDormir.addEventListener('click', () => { if (!entradaBloqueada()) Flujo.dormir(); });
     // Iconos de las escenas y estado de las puertas, por encima de la noche
+    // Fase 9C: ventanas encendidas, ojos de lobo y burbujas de los corros
+    Mundo.alDibujarEncima((g, cx, cy) => VidaAmbiental.dibujarEncima(g, cx, cy));
     Mundo.alDibujarEncima((g, cx, cy) => Edificios.dibujarEncima(g, cx, cy));
     // Fase 9A: niebla, oscuridad, clima y brillos de los eventos; luego burbujas e iconos
     Mundo.alDibujarEncima((g, cx, cy) => EscenasEvento.dibujarAmbiente(g, cx, cy));
@@ -127,6 +129,7 @@ const Juego = (() => {
       Refugio.normalizar(partida);
       EscenasEvento.normalizar(partida);   // fase 9A: modo de escenas y huellas
       Interiores.normalizar(partida);      // fase 9B: rezos del día y dónde estabas
+      VidaAmbiental.preparar(partida);     // fase 9C: restos de peleas (guardados antiguos)
       Jugador.crear(perfil, partida.jugador);
       Viaje.ajustarZona();
       Edificios.preparar();
@@ -169,6 +172,7 @@ const Juego = (() => {
     guardar();
     Flujo.cancelar();
     Interiores.reiniciar();
+    VidaAmbiental.limpiar();
     enPartida = false;
     perfil = null;
     partida = null;
@@ -335,6 +339,8 @@ const Juego = (() => {
       Edificios.actualizar(dt);
       Pueblos.actualizar(dt, !entradaBloqueada());
       Mundo.actualizar(dt, foco);
+      // Fase 9C: oficios, corros, figurantes, animales (no con la sala abierta)
+      if (!Interiores.activo) VidaAmbiental.actualizar(dt, foco);
       Exploracion.actualizar(dt);
       Minimapa.actualizar(dt);
       Avisos.actualizar(dt);
@@ -352,8 +358,8 @@ const Juego = (() => {
       else {
         Mundo.dibujar(
           [Jugador.entidad, ...PuntosInteres.entidades(), ...Habitantes.entidades(), ...Inventario.entidades(), Escenas.entidad, ...EscenasEvento.entidades(),
-            ...Interiores.entidadesMundo()],
-          foco, PuntosInteres.luces());
+            ...Interiores.entidadesMundo(), ...VidaAmbiental.entidades()],
+          foco, PuntosInteres.luces().concat(VidaAmbiental.luces()));
       }
       Interiores.dibujarTransicion();
 

@@ -109,6 +109,8 @@ const UI = (() => {
     $('btn-pistas').textContent = 'Pistas: ' + (Tutorial.activo() ? 'activadas' : 'desactivadas');
     // Fase 9A: cómo se ven los eventos (completas, reducidas o desactivadas)
     if ($('btn-escenas')) $('btn-escenas').textContent = 'Escenas: ' + EscenasEvento.modo();
+    // Fase 9C: calidad de la vida ambiental (completo · medio · mínimo)
+    if ($('btn-calidad') && typeof VidaAmbiental !== 'undefined') $('btn-calidad').textContent = 'Ambiente: ' + ({ completo: 'completo', medio: 'medio', minimo: 'mínimo' }[VidaAmbiental.calidad()] || VidaAmbiental.calidad());
   }
 
   /** Número de noticias sin leer sobre el icono del diario. */
@@ -171,6 +173,10 @@ const UI = (() => {
     });
     $('btn-escenas').addEventListener('click', () => {
       EscenasEvento.alternarModo();
+      rotularPistas();
+    });
+    if ($('btn-calidad')) $('btn-calidad').addEventListener('click', () => {
+      VidaAmbiental.alternarCalidad();
       rotularPistas();
     });
     // Tras usar un acceso se le quita el foco: Espacio no debe volver a pulsarlo

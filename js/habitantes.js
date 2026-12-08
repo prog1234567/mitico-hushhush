@@ -148,7 +148,13 @@ const Habitantes = (() => {
         rutasLibres--;
         h.destinoLogico = u;
         irA(h, u.x, u.y);
-      } else if (!h.ruta.length && h.retenido <= 0 && Math.hypot(jugador.x - p.x, jugador.y - p.y) > RADIO_MIRAR) {
+      } else if (!h.ruta.length && h.retenido <= 0) {
+        // Fase 9C: ya ha llegado; hace su oficio, charla, juega… (vida-ambiental.js)
+        const act = typeof VidaAmbiental !== 'undefined' ? VidaAmbiental.actividad(h, u, dt, jugador) : null;
+        if (act === 'propio' || act === 'quieto') continue;
+        if (act && act.ir) {
+          if (rutasLibres > 0) { rutasLibres--; if (act.aceptar) act.aceptar(); irA(h, act.ir.x, act.ir.y); }
+        } else if (Math.hypot(jugador.x - p.x, jugador.y - p.y) > RADIO_MIRAR) {
         // Ya ha llegado: de vez en cuando da unos pasos por los alrededores
         h.paseo -= dt;
         if (h.paseo <= 0 && rutasLibres > 0) {
@@ -157,6 +163,7 @@ const Habitantes = (() => {
           const r = M().paseoRadio;
           const x = u.x + (Math.random() * 2 - 1) * r, y = u.y + (Math.random() * 2 - 1) * r * 0.6;
           if (Mundo.puedeEstar(x, y)) { rutasLibres--; irA(h, x, y); }
+        }
         }
       }
       if (h.retenido <= 0) caminar(h, dt);
@@ -181,7 +188,8 @@ const Habitantes = (() => {
   function caminar(h, dt) {
     if (!h.ruta.length) { h.dirMov = null; h.frame = 0; return; }
     const p = h.pos;
-    let restante = M().velocidad * dt;
+    // Fase 9C: la lluvia, la nieve o la arena hacen andar algo más despacio
+    let restante = M().velocidad * dt * (typeof Clima !== 'undefined' ? Clima.factorVelocidad(p.x, p.y) : 1);
     while (restante > 0 && h.ruta.length) {
       const obj = h.ruta[0];
       const dx = obj.x - p.x, dy = obj.y - p.y;
@@ -397,7 +405,9 @@ const Habitantes = (() => {
       }
     }
 
-    const pose = typeof Escenas !== 'undefined' ? Escenas.pose(h.id) : null;
+    const pose = (typeof Escenas !== 'undefined' ? Escenas.pose(h.id) : null) || (typeof VidaAmbiental !== 'undefined' && !h.ruta.length ? VidaAmbiental.pose(h.id) : null);
+    // Fase 9C: ropa oscura si está de luto
+    const ap = (typeof VidaAmbiental !== 'undefined' && VidaAmbiental.apariencia(h)) || h.apariencia;
     if (pose && pose.dir) dir = pose.dir;
     g.globalAlpha = h.alfa;
     g.fillStyle = 'rgba(10, 20, 15, 0.32)';
@@ -406,8 +416,10 @@ const Habitantes = (() => {
     g.ellipse(sx + Math.round((pose && pose.ox) || 0), sy + Math.round((pose && pose.oy) || 0), 6, 2.5, 0, 0, Util.TAU);
     g.fill();
     g.globalAlpha = 1;
-    if (pose || h.alfa < 1) Escenas.dibujarCuerpo(g, h.apariencia, dir, pose && !h.ruta.length && pose.frame ? pose.frame : h.frame, sx, sy, pose, h.alfa);
-    else Jugador.dibujarEn(g, h.apariencia, dir, h.frame, sx, sy);
+    if (pose || h.alfa < 1) Escenas.dibujarCuerpo(g, ap, dir, pose && !h.ruta.length && pose.frame ? pose.frame : h.frame, sx, sy, pose, h.alfa);
+    else Jugador.dibujarEn(g, ap, dir, h.frame, sx, sy);
+    // Fase 9C: la herramienta de su oficio (o lo que lleve en la mano)
+    if (typeof VidaAmbiental !== 'undefined' && !(pose && pose.enEscena)) VidaAmbiental.dibujarMano(g, h.id, sx, sy, dir, h.alfa);
     if (h.alfa < 1 || (pose && pose.enEscena)) { if (resaltado === h.id) flecha(g, sx, sy - 37); return; }
 
     if (h.senal) iconoSenal(g, h.senal, sx, sy - 36);

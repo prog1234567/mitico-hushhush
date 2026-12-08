@@ -473,7 +473,7 @@ const Jugador = (() => {
       return false;
     }
 
-    let restante = VELOCIDAD * (estado.ritmo || 1) * dt;
+    let restante = VELOCIDAD * (estado.ritmo || 1) * dt * (typeof Clima !== 'undefined' && (estado.ritmo || 1) === 1 ? Clima.factorVelocidad(estado.x, estado.y) : 1); // fase 9C: el clima frena un poco
     while (restante > 0 && estado.ruta.length) {
       const obj = estado.ruta[0];
       const dx = obj.x - estado.x, dy = obj.y - estado.y;

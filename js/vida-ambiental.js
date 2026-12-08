@@ -485,7 +485,7 @@ const VidaAmbiental = (() => {
     if (posJugador && Math.hypot(posJugador.x - h.pos.x, posJugador.y - h.pos.y) < 20 && a.tipo !== 'jugar') { a.pose = null; h.dirMov = null; h.frame = 0; return 'quieto'; }
     // Primero, llegar a su sitio
     if (a.en && !a.llegado) {
-      if (Math.hypot(a.en.x - h.pos.x, a.en.y - h.pos.y) > 3 && !a.pedido) { a.pedido = true; return { ir: a.en }; }
+      if (Math.hypot(a.en.x - h.pos.x, a.en.y - h.pos.y) > 3 && !a.pedido) return { ir: a.en, aceptar: () => { a.pedido = true; } };
       a.llegado = true;
       a.en = { x: h.pos.x, y: h.pos.y };
     }

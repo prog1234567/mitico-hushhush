@@ -38,6 +38,7 @@ const Ambiente = (() => {
 
   let pesos = {};               // bioma → 0..1 (suavizado)
   let despertar = 0;            // 0..1
+  let nocheVista = 0;           // (fase 9C) cuánto de noche se vio en el último fotograma
   let pesoBosque = 0;
   let tiempo = 0;
   const motas = [];
@@ -96,10 +97,12 @@ const Ambiente = (() => {
   function reasignar(m) {
     m.tipo = tipoAlAzar();
     // El bosque despierto añade luciérnagas y chispas mágicas
-    if (m.tipo === 'polen' && pesoBosque > 0.3 && rng() < despertar * 0.5) m.tipo = rng() < 0.5 ? 'luciernaga' : 'magia';
+    if (m.tipo === 'polen' && pesoBosque > 0.3 && rng() < despertar * 0.75) m.tipo = rng() < 0.5 ? 'luciernaga' : 'magia';
+    // Fase 9C: de noche, en el bosque y el pueblo, el polen deja paso a las luciérnagas
+    else if (m.tipo === 'polen' && nocheVista > 0.5 && (pesoBosque > 0.3 || (pesos.pueblo || 0) > 0.3) && rng() < 0.45) m.tipo = 'luciernaga';
     switch (m.tipo) {
       case 'nieve': m.vx = (rng() - 0.5) * 6; m.vy = 10 + rng() * 14; break;
-      case 'polvo': m.vx = 22 + rng() * 26; m.vy = (rng() - 0.5) * 4; break;
+      case 'polvo': m.vx = (22 + rng() * 26) * (0.6 + (typeof Clima !== 'undefined' ? Clima.viento : 0.3)); m.vy = (rng() - 0.5) * 4; break;
       case 'ceniza': m.vx = 3 + rng() * 5; m.vy = 1 + rng() * 2; break;
       case 'magia': m.vx = (rng() - 0.5) * 3; m.vy = -3 - rng() * 4; break;
       default: m.vx = (rng() - 0.5) * 4; m.vy = -1 - rng() * 3;
@@ -108,7 +111,7 @@ const Ambiente = (() => {
 
   /** Cuántas motas se ven ahora (más con el bosque despierto). */
   function motasActivas() {
-    return Math.min(motas.length, Math.round(C().motas * (1 + ConfigMundo.despertar.luciernagas * despertar * pesoBosque)));
+    return Math.min(motas.length, Math.round(C().motas * (1 + ConfigMundo.despertar.luciernagas * despertar * pesoBosque * 1.4)));
   }
 
   /* =================================================================
@@ -152,7 +155,9 @@ const Ambiente = (() => {
       const t = (relojHumo.get(clave) || rng() * cadaHumo) + dt;
       if (t >= cadaHumo && particulas.length < 220) {
         relojHumo.set(clave, 0);
-        particulas.push({ tipo: 'humo', x: ch.x + (rng() - 0.5) * 2, y: ch.y, vx: 3 + rng() * 3, vy: -9 - rng() * 5, vida: 0, dur: 2.6 + rng(), r: 1 });
+        // Fase 9C: el viento tumba el humo
+        const viento = typeof Clima !== 'undefined' ? Clima.viento : 0.2;
+        particulas.push({ tipo: 'humo', x: ch.x + (rng() - 0.5) * 2, y: ch.y, vx: 3 + rng() * 3 + viento * 18, vy: -9 - rng() * 5 + viento * 4, vida: 0, dur: 2.6 + rng(), r: 1 });
       } else relojHumo.set(clave, t);
     }
     if (relojHumo.size > 200) relojHumo.clear();
@@ -178,7 +183,7 @@ const Ambiente = (() => {
       p.vida += dt;
       if (p.vida >= p.dur) { particulas.splice(i, 1); continue; }
       p.x += p.vx * dt; p.y += p.vy * dt;
-      p.vx *= 1 - dt * 0.6;
+      if (p.tipo !== 'humo') p.vx *= 1 - dt * 0.6;
       p.r = 1 + (p.vida / p.dur) * (p.tipo === 'humo' ? 3 : 2);
     }
   }
@@ -217,6 +222,7 @@ const Ambiente = (() => {
 
   /** Motas y niebla: en pantalla, después de la luz del día. */
   function dibujarPantalla(g, W, H, noche) {
+    nocheVista = noche;
     // Niebla (ruinas, montaña y la mágica del bosque despierto)
     const capas = [];
     for (const id in NIEBLA) if (pesos[id] > 0.05) capas.push([NIEBLA[id], pesos[id]]);
@@ -307,7 +313,7 @@ const Ambiente = (() => {
    * de la imagen ya dibujada (barato a esta resolución).
    */
   function dibujarCalor(g, lienzo, W, H, noche) {
-    const amp = C().calorOndulante * (pesos.desierto || 0) * (1 - noche);
+    const amp = C().calorOndulante * (pesos.desierto || 0) * (1 - noche) * (typeof Clima !== 'undefined' ? Clima.calor : 1);
     if (amp < 0.35) return;
     const desde = Math.floor(H * 0.3);
     for (let y = desde; y < H; y += 3) {
